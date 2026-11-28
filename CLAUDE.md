@@ -25,7 +25,7 @@ Trading-Algo/
 │   │   └── logging_setup.py     ← JsonFormatter, EngineLogger, setup_logging()
 │   ├── adapters/                ← broker/data adapters (stub today)
 │   ├── data/                    ← M1 data layer (done); store at data/store/, raw at data/raw/ (gitignored)
-│   ├── engine/                  ← M2–M3 target (not yet created)
+│   ├── engine/                  ← M2–M3: session.py (session clock, done); primitives next
 │   ├── backtest/                ← M4 target (not yet created)
 │   ├── paper/                   ← M6 target (not yet created)
 │   └── live/                    ← M7 target (not yet created)
@@ -245,7 +245,16 @@ Session timing, NY-time `"HH:MM"` strings (not in the §14 table):
 | `t_manage_only` | "15:30" |
 | `t_hard_flat` | "16:55" |
 
-Not yet encoded in `params.py` (spec §7.2/§7.3 has them): Macro 09:50–10:10 and 10:50–11:10, PM Silver Bullet 14:00–15:00, the blocked windows (London lull 05:00–07:00, NY lunch 12:00–13:30, final-hour macro 15:15–15:45), the 02:00 bias freeze, the 17:00 rollover/assert-flat time, and Tier-1 event timings. Add them in M2 when the session clock is built.
+Added in M2 (2026-11-28) from this file's earlier reading of §7.2/§7.3, **to be verified against the spec text**: `t_macro1_*` 09:50–10:10, `t_macro2_*` 10:50–11:10, `t_pm_sb_*` 14:00–15:00, blocked `t_lull_*` 05:00–07:00, `t_lunch_*` 12:00–13:30, `t_final_macro_*` 15:15–15:45, `t_bias_freeze` 02:00, `t_rollover` 17:00. Tier-1 event timings are not yet encoded.
+
+### M2 progress (started 2026-11-28)
+
+| Item | Status |
+|------|--------|
+| Session clock `fx_engine/engine/session.py` (approved/blocked windows, phases active/manage_only/flatten/overnight_flat/closed, bias-freeze instant, DST-safe, vectorised + scalar) | Done, 26 tests in `tests/test_session.py` |
+| Primitives (§4.3): swings, ATR, pools, inefficiencies, displacement/CISD, premium/discount, efficiency | **BLOCKED: the spec text is not available to Claude** (not in the repo, Drive, or session transcript). Must not be invented. Needs the spec added to the repo (e.g. `docs/decision-engine-methodology-v2.md`) |
+| Calm test (§7.4), calendar integration | Needs §7.4 (definition of the "pre-event baseline") and a Tier-1 event source |
+| 20 hand-labelled setups | Needs the user's labelling plus the primitives |
 
 Other facts about the code: `max_risk_pct`, `max_leverage` and `capital_base_gbp` are properties backed by module constants `MAX_RISK_PCT`, `MAX_LEVERAGE`, `CAPITAL_BASE_GBP`. `base_risk_pct` is checked both as a [G] bound (hard error) and in the [E] soft range check.
 

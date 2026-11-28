@@ -320,6 +320,21 @@ class EngineConfig:
     t_ny_sb_end:         str  = "09:00"   # NY — NY AM Silver Bullet end
     t_manage_only:       str  = "15:30"   # NY — no new entries after this
     t_hard_flat:         str  = "16:55"   # NY — compliance: liquidate all positions
+    # Added in M2 from CLAUDE.md's reading of spec §7.2/§7.3 - VERIFY against the spec text.
+    t_macro1_start:      str  = "09:50"   # NY — Macro window 1
+    t_macro1_end:        str  = "10:10"
+    t_macro2_start:      str  = "10:50"   # NY — Macro window 2
+    t_macro2_end:        str  = "11:10"
+    t_pm_sb_start:       str  = "14:00"   # NY — PM Silver Bullet
+    t_pm_sb_end:         str  = "15:00"
+    t_lull_start:        str  = "05:00"   # NY — blocked: London lull
+    t_lull_end:          str  = "07:00"
+    t_lunch_start:       str  = "12:00"   # NY — blocked: NY lunch
+    t_lunch_end:         str  = "13:30"
+    t_final_macro_start: str  = "15:15"   # NY — blocked: final-hour macro
+    t_final_macro_end:   str  = "15:45"
+    t_bias_freeze:       str  = "02:00"   # NY — bias and dollar bias computed once and frozen
+    t_rollover:          str  = "17:00"   # NY — daily rollover; assert flat
 
     def __post_init__(self) -> None:
         """Enforce all governance rules.  Called automatically on construction."""
