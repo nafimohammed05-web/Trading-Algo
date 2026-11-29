@@ -83,3 +83,11 @@ Resting LIMIT into the retracement only. 10.1 priority E1 FVG (CE; stop far edge
 
 ### Event calendar & setups
 17.2 points to a news-integration architecture doc (`claude/news-integration-architecture.md`, project docs) that was NOT pasted. Interim: manual CSV `ts_utc,currency,name`. s_norm bucket masking by event deferred to M3. 17.3: 20 hand-labelled setups (user task) with sweep/D1-D3/array/G7/state-transition labels; engine must reproduce them exactly (V1).
+
+---
+## Added 2026-11-29 (third paste): §6 Bias engine
+dealing_range = two most recent confirmed swings of opposite type (D1; H4 for B5); EQ = midpoint; EQ_TOL = 0.15 x ATR(14, TF) [E]. B = B1+B2+B3+B4+B5+W_WEEKLY x B6 (W_WEEKLY = 0 [C]); +3 LONG, -3 SHORT, else FLAT (dormant all session); computed once at 02:00 NY, frozen, mid-session flip prohibited [G].
+B1 (+-2, D1, [C]): px < EQ-tol +2; px > EQ+tol -2; else 0. B2 (+-1, [E]): most recent D1 CISD, 0 if older than 10 trading days. B3 (+-1, [E]): distances in ATR(14,H1) to nearest un-breached Tier-A pool above/below; d_up < 0.75 d_down -> +1; d_down < 0.75 d_up -> -1; else 0. B4 (+-1, [E/C]): gate 1 |rho60| >= 0.60 on TF_s (log-returns vs DXY); gate 2 divergent swing inside an H1+ PD array or within 0.25 ATR(H1) of the DOL; lookback 20 TF_s bars: pair lower low + DXY fails higher high +1; pair higher high + DXY fails lower low -1; both confirm 0; USD-base pairs "invert the signs"; rho_kill 0.35 sign-flip kill [G]. B5 (+-1, [C]): px vs H4 EQ, exact midpoint. B6: wired, weight 0.
+6.8 dollar bias: B1+B2+B3+B5 on DXY (no B4); >= +3 USD long, <= -3 USD short, else flat. Strict agreement: USD-quote pair LONG needs USD short, SHORT needs USD long; USD-base pairs (JPY, CHF, CAD) LONG needs USD long, SHORT needs USD short; flat dollar fails (permissive mode allows it). Fails closed on missing/stale(>2 signal bars)/invalid DXY. Gold long-only (C5).
+
+Interpretations in `engine/bias.py`: B5 px (prose H4 close vs Appendix D1 close -> Appendix default, switchable); "lower low" = new 20-bar extreme at the last bar; USD-base divergence mirrors the DXY series (a literal sign inversion would score confirmations as divergences - CONFIRM); two different kill readings of G1 (B4 sign-flip kill vs stage-2 decoupling |rho| < 0.35) both implemented separately.
