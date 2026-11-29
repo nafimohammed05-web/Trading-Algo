@@ -108,7 +108,9 @@ def detect_displacement(df: pd.DataFrame, atr_s: pd.Series, sweep: Sweep, cfg: E
     opposing confirmed swing, or a CISD), D2 (leg range >= disp_min_atr x ATR) and D3 (>=1 qualifying inefficiency
     inside the leg) all hold.  Interpretation: BOS swing = most recent opposing swing confirmed by bar b that formed
     BEFORE the sweep extreme; leg runs from the sweep-extreme bar to the lowest-low (short) / highest-high (long)
-    bar so far; "inside the leg" = the 3-bar pattern lies wholly after the extreme bar."""
+    bar so far; "inside the leg" = the 3-bar pattern lies wholly after the extreme bar.  Interpretation: if any bar
+    after the sweep trades beyond the sweep extreme before D1-D3 hold, the setup is dead (None) - the sweep extreme is
+    where the thesis is wrong (§10.2)."""
     cfg = cfg or EngineConfig()
     short = sweep.direction == "short"
     o_, h, l, c = (df[f"mid_{x}"].to_numpy() for x in ("open", "high", "low", "close"))
@@ -119,6 +121,9 @@ def detect_displacement(df: pd.DataFrame, atr_s: pd.Series, sweep: Sweep, cfg: E
     last = min(sweep.expiry_pos, len(df) - 1)
     sw_all = P.swings(df, cfg.swing_fractal_k)      # a swing with confirm_pos <= b uses only bars <= b
     for b in range(sweep.pos + 1, last + 1):
+        # thesis invalidated: price traded beyond the sweep extreme before D1-D3 completed (the stop would be hit)
+        if (h[b] > sweep.extreme) if short else (l[b] < sweep.extreme):
+            return None
         sw = sw_all[sw_all["confirm_pos"] <= b]
         opp = sw[(sw["kind"] == ("low" if short else "high")) & (sw["pos"] < sweep.extreme_pos)]
         bos = False

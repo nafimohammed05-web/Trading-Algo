@@ -203,3 +203,11 @@ class TestSessionPools:
         assert "london" not in labels and "asian" in labels
         pos = int(np.flatnonzero(ny == pd.Timestamp("2024-01-09 04:45", tz="America/New_York"))[0])  # last bar just closed
         assert "london" in {p.label for p in P.session_pools(df, pos)}
+
+
+def test_displacement_dies_if_price_trades_beyond_sweep_extreme_first():
+    rows = list(ROWS)
+    rows[8] = (1.0990, 1.1010, 1.0970, 1.0975)       # wick above the sweep extreme 1.1008 before the leg completes
+    df, a = mk(rows)
+    sw = S.detect_sweeps(df, a, [POOL], "short", 7, 0.004)[0]
+    assert S.detect_displacement(df, a, sw) is None

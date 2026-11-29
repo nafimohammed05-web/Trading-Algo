@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -110,18 +111,24 @@ def scan_instrument(args) -> pd.DataFrame:
                     t_close = s_idx_i8[off + i] + TF_MIN[tfs] * 60 * 10**9
                     ac = int(np.searchsorted(c_close_i8, t_close, "right")) - 1
                     if ac not in b_cache:
-                        sw_here = swc_all[swc_all["confirm_pos"] <= ac]
-                        b_cache[ac] = P.tier_b_equal_levels(barc.iloc[: ac + 1], sw_here, float(atr15_at[off + i]), ac, CFG.req_eq_tol) \
-                            if np.isfinite(atr15_at[off + i]) else []
-                    if any(b.side == pool.side and abs(b.price - pool.price) < 1e-9 for b in b_cache[ac]):
+                        base = max(0, ac - 300)
+                        sw_here = swc_all[(swc_all["confirm_pos"] <= ac) & (swc_all["pos"] >= base)].copy()
+                        sw_here[["pos", "confirm_pos"]] -= base
+                        b_cache[ac] = P.tier_b_equal_levels(barc.iloc[base: ac + 1], sw_here, float(atr15_at[off + i]), ac - base,
+                                                            CFG.req_eq_tol) if np.isfinite(atr15_at[off + i]) else []
+                    if any(b.side == pool.side and any(abs(x - pool.price) < 1e-9 for x in b.members) for b in b_cache[ac]):
                         pool = P.Pool("B", pool.side, pool.price, pool.formed_pos, "equal")
                 bias = "short" if pool.side == "high" else "long"
                 sw = S.detect_sweeps(df, atr, [pool], bias, i, float(atr15_at[off + i]), CFG, True)
                 for s in sw:
                     found[(i, s.direction)] = max([s, found.get((i, s.direction), s)], key=lambda x: (S.TIER_RANK[x.tier], x.excursion))
         for (i, direction), sw in found.items():
-            dfd = df.iloc[: min(sw.expiry_pos, n - 1) + 1]
-            dsp = S.detect_displacement(dfd, atr.iloc[: len(dfd)], sw, CFG)
+            w0 = max(0, i - 200)                       # local window keeps swing/gap scans small
+            dfd = df.iloc[w0: min(sw.expiry_pos, n - 1) + 1]
+            atr_d = atr.iloc[w0: w0 + len(dfd)]
+            swl = replace(sw, start_pos=sw.start_pos - w0, pos=sw.pos - w0, extreme_pos=sw.extreme_pos - w0,
+                          expiry_pos=sw.expiry_pos - w0)
+            dsp = S.detect_displacement(dfd, atr_d, swl, CFG)
             row = dict(
                 instrument=inst, tf=tfs, date=str(ny[off + i].date()), sweep_time_ny=str(ny[off + i]),
                 sweep_time_utc=str(df.index[i]),
@@ -136,11 +143,11 @@ def scan_instrument(args) -> pd.DataFrame:
             )
             if dsp is not None:
                 leg = abs(dsp.sweep_extreme - dsp.terminal_extreme)
-                row.update(d1=dsp.d1, displacement_atr_multiple=round(leg / float(atr.iloc[dsp.detect_pos]), 3),
+                row.update(d1=dsp.d1, displacement_atr_multiple=round(leg / float(atr_d.iloc[dsp.detect_pos]), 3),
                            e_d=round(S.efficiency(dfd, dsp.a, dsp.b), 3), inefficiency_found=len(dsp.gaps) > 0,
                            detect_time_utc=str(dfd.index[dsp.detect_pos]))
-                arrs = S.candidate_arrays(dfd, atr.iloc[: len(dfd)], dsp, sw, CFG)
-                ah1 = float(atrh1_at[off + dsp.detect_pos])
+                arrs = S.candidate_arrays(dfd, atr_d, dsp, swl, CFG)
+                ah1 = float(atrh1_at[off + w0 + dsp.detect_pos])
                 sel_a, why, skipped = S.select_entry(arrs, dsp, ah1, CFG) if np.isfinite(ah1) else (None, "no_h1_atr", [])
                 if arrs:
                     first = arrs[0]
@@ -156,7 +163,7 @@ def scan_instrument(args) -> pd.DataFrame:
             else:
                 row["reject_reason"] = "no_displacement"
             row["ctx_start_utc"] = str(df.index[max(0, i - 60)])
-            row["ctx_end_utc"] = str(df.index[min(n - 1, (dsp.detect_pos if dsp else i) + 20)])
+            row["ctx_end_utc"] = str(df.index[min(n - 1, (w0 + dsp.detect_pos if dsp else i) + 20)])
             rows.append(row)
     return pd.DataFrame(rows)
 
@@ -165,7 +172,7 @@ def cmd_scan(a):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     insts = a.inst or INSTRUMENTS
-    with ProcessPoolExecutor(max_workers=min(len(insts), 4)) as ex:
+    with ProcessPoolExecutor(max_workers=min(len(insts), 8)) as ex:
         frames = list(ex.map(scan_instrument, [(i, a.store) for i in insts]))
     df = pd.concat([f for f in frames if len(f)], ignore_index=True)
     df.insert(0, "id", [f"S{n:05d}" for n in range(len(df))])

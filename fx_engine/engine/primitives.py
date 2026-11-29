@@ -68,6 +68,7 @@ class Pool:
     price: float
     formed_pos: int      # bar position at which it became knowable
     label: str = ""
+    members: tuple = ()        # Tier B: prices of the clustered swings (any of them is "the equal level")
 
 
 def tier_a_prev_period(prev_high: float, prev_low: float, formed_pos: int, label: str) -> list[Pool]:
@@ -100,7 +101,8 @@ def tier_b_equal_levels(df: pd.DataFrame, sw: pd.DataFrame, atr_m15_at_pos: floa
             seg = close[first: as_of_pos + 1]
             breached = (seg > level).any() if kind == "high" else (seg < level).any()
             if not breached:
-                out.append(Pool("B", kind, float(level), max(m.confirm_pos for m in c), "equal"))
+                out.append(Pool("B", kind, float(level), max(m.confirm_pos for m in c), "equal",
+                                tuple(float(m.price) for m in c)))
     return out
 
 
