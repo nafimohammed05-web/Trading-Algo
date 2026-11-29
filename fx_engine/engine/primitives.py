@@ -196,3 +196,73 @@ def cisd(df: pd.DataFrame) -> pd.DataFrame:
         elif run_dir == 1:
             up_lo = run_ext
     return pd.DataFrame({"bull": bull, "bear": bear}, index=df.index)
+
+
+# ---- Tier A pools from sessions / previous periods (§4.3.2; hours: docs/spec-excerpts-v2.0.md) ----------
+LONDON_WINDOW = ("02:00", "05:00")         # NY, same-day
+ASIAN_WINDOW = ("19:00", "02:00")          # NY, prior evening -> 02:00.  [E] pending corpus study (§18)
+
+
+def _ny_min(index: pd.DatetimeIndex) -> np.ndarray:
+    from ..data.timeutil import to_ny
+    ny = to_ny(index)
+    return np.asarray(ny.hour * 60 + ny.minute)
+
+
+def _hhmm(s: str) -> int:
+    h, m = s.split(":")
+    return int(h) * 60 + int(m)
+
+
+def session_pools(df: pd.DataFrame, as_of_pos: int, london=LONDON_WINDOW, asian=ASIAN_WINDOW) -> list[Pool]:
+    """Tier-A London and Asian session extremes for the session containing bar ``as_of_pos``.  A pool exists only once
+    its window has fully closed (all bars of the window <= as_of_pos).  Cleared at the 17:00 rollover because the
+    session label (session_end_date) changes there.  A bar belongs to a window if its START is inside [start, end)."""
+    from ..data.timeutil import session_end_date
+    idx = df.index[: as_of_pos + 1]
+    sess = np.asarray(session_end_date(idx))
+    cur = sess[-1]
+    mod = _ny_min(idx)
+    out: list[Pool] = []
+    for name, (a, b) in (("london", london), ("asian", asian)):
+        a_m, b_m = _hhmm(a), _hhmm(b)
+        inwin = (mod >= a_m) & (mod < b_m) if a_m < b_m else (mod >= a_m) | (mod < b_m)
+        sel = np.flatnonzero(inwin & (sess == cur))
+        if len(sel) == 0:
+            continue
+        last = sel[-1]
+        # window closed? the NEXT bar's NY minute is outside the window (or the data has moved on)
+        if last == as_of_pos:
+            nxt_open = _ny_min(pd.DatetimeIndex([df.index[last] + (df.index[1] - df.index[0])]))[0]
+            inside_next = (a_m <= nxt_open < b_m) if a_m < b_m else (nxt_open >= a_m or nxt_open < b_m)
+            if inside_next:
+                continue
+        hi, lo = df["mid_high"].to_numpy()[sel].max(), df["mid_low"].to_numpy()[sel].min()
+        out += [Pool("A", "high", float(hi), int(last), name), Pool("A", "low", float(lo), int(last), name)]
+    return out
+
+
+def prev_session_pools(df: pd.DataFrame, as_of_pos: int) -> list[Pool]:
+    """Previous day (17:00-17:00 NY session) high/low from CLOSED bars."""
+    from ..data.timeutil import session_end_date
+    idx = df.index[: as_of_pos + 1]
+    sess = np.asarray(session_end_date(idx))
+    prev = sess[sess < sess[-1]]
+    if len(prev) == 0:
+        return []
+    sel = np.flatnonzero(sess == prev[-1])
+    return tier_a_prev_period(df["mid_high"].to_numpy()[sel].max(), df["mid_low"].to_numpy()[sel].min(),
+                              int(sel[-1]), "prev_day")
+
+
+def prev_week_pools(df: pd.DataFrame, as_of_pos: int) -> list[Pool]:
+    """Previous week (Sun 17:00 NY anchored, W1) high/low from closed bars."""
+    from ..data.timeutil import anchored_bar_start
+    idx = df.index[: as_of_pos + 1]
+    wk = np.asarray(anchored_bar_start(idx, "W1").asi8)
+    prev = wk[wk < wk[-1]]
+    if len(prev) == 0:
+        return []
+    sel = np.flatnonzero(wk == prev[-1])
+    return tier_a_prev_period(df["mid_high"].to_numpy()[sel].max(), df["mid_low"].to_numpy()[sel].min(),
+                              int(sel[-1]), "prev_week")

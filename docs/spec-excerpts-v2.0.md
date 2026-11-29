@@ -62,3 +62,24 @@ Escalation: two Tier-1 events for the same pair within 90 minutes -> the whole s
 - TF_s = M5 for EURUSD and GBPUSD, M15 for all others; TF_c one step above (M15 / H1).
 - Loss limits in R: daily halt 2.0R, weekly 5.0R. Max slippage 0.15 x ATR(14, TF_s). The dollar index fails closed when missing, stale > 2 signal bars, or failing its validity check.
 - Full pseudocode for bias, environment classification, ladder, sizing and kill switch was pasted but is not reproduced here; it belongs to M3+.
+
+---
+## Added 2026-11-29 (second paste)
+
+### 4.3.2 session hours for Tier A
+London session H/L = 02:00-05:00 NY window, closed bars, cleared at the 17:00 rollover. Asian session: spec gives no explicit hours ([C]); default [E] window 19:00 NY (prior day) -> 02:00 NY pending corpus study (§18) (the paste also mentions the conventional 19:00-00:00 but says to use 19:00->02:00). Previous day/week H/L at the 17:00 rollover, closed bars.
+
+### 8 Sweep (S1-S6)
+S1 pool un-consumed since formation [C]; S2 excursion >= 0.05 x ATR(14,TF_s) [E]; S3 excursion <= 0.75 x ATR [E]; S4 a bar closes back on the origin side within N_sweep=3 bars of the excursion [E]; S5 direction opposes bias (buy-side sweep -> short only) [C]; S6 sweep inside an approved window [G]. On qualification: SWEPT, sweep_extreme = max/min of excursion bars, tier A/B/C, expiry = bar_index+12. Tier consequences: A score 20 full size runner; B score 13 full size runner only if score>=75; C score 7, 0.5x size, no runner, full exit at TP2. Multiple: one excursion sweeping several pools -> highest tier; two same-direction sweeps with no displacement between -> only the latest live; opposite directions within 6 bars -> ROTATIONAL, both discarded [E]. SWEPT expiry: Stage 4 not complete within 12 bars -> ARMED, pool marked consumed, no extension [G].
+
+### 9 Displacement (all within N_conf=12 bars of the sweep, same leg)
+D1 body-close beyond most recent opposing confirmed swing (BOS) or the CISD run-extreme; wicks never qualify [C]. D2 leg range (sweep_extreme -> leg terminal extreme) >= 1.5 x ATR(14,TF_s) [E]. D3 >=1 qualifying inefficiency (height >= 0.15 ATR) inside the leg [C]. 9.2 E_d = |close[b]-close[a]| / sum(high-low, a..b); >=0.50 LRLR (+12, full size); 0.30-0.50 NEUTRAL; <0.30 HRLR (-10, half size, score floor 80, no runner). 9.3 K = live opposing PD arrays on TF_c+, P = un-breached opposing Tier A/B pools between price and DOL; LRLR if K+P<=1 and E_d>=0.5 and dxy aligned; HRLR if K+P>=3 or E_d<0.3 or dxy opposes; else NEUTRAL.
+
+### 10 Entry
+Resting LIMIT into the retracement only. 10.1 priority E1 FVG (CE; stop far edge+buffer), E2 order block (range midpoint; far extreme+buffer), E3 inverted FVG (CE from the new side; far edge+buffer), E4 breaker (body-to-body midpoint; beyond body extreme+buffer). 10.2 stop_buffer = 0.10 x ATR(14,TF_s) beyond the far edge; if the far edge is nearer to entry than sweep_extreme, stop goes beyond sweep_extreme; stop distance > 1.00 x ATR(14,H1) -> reject the trade [G], never tighten. 10.3 G7: EQ_d = midpoint of sweep_extreme <-> leg terminal extreme; long entry <= EQ_d, short >= EQ_d; wrong-half arrays rejected, wait for a lower-priority array in the right half; absolute. 10.4 lifecycle: order expiry 20 bars; cancel on adverse body close through the array, DOL consumed, window close, 15:30; spread > 3 x s_norm -> lockout 10 min + cancel. 10.5 fill <60% = treat as full at filled qty; slippage > 0.15 ATR -> close at market, execution_fault [G]. 10.6 G10: cost_rt/R <= 0.10 AND s <= 1.5 x s_norm; R from literal order prices with spread inside (ask at long entry, bid at long stop); backtests filling on mid are inadmissible [G].
+
+### 11.1 Scorecard (10 factors + path penalty, clip 100, floor 60; HRLR floor 80)
+1 swept tier 20/13/7; 2 temporal (silver bullet/macro/other) 15/12/7; 3 HTF nesting (H4-D1/H1/TF_s only) 15/9/3; 4 cross-asset divergence (confirmed/absent/contradicted) 12/6/-15; 5 environment 12/0/-10; 6 displacement >=2.5 ATR/1.5-2.5 ATR 10/6; 7 target geometry (Tier-A DOL & RR>=3 / RR 2-3) 10/6; 8 bias strength |B|>=5/4/3 6/4/2; 9 weekly profile 0; 10 cost efficiency c<=.04/.04-.07/.07-.10 6/3/0; P path obstruction -12.
+
+### Event calendar & setups
+17.2 points to a news-integration architecture doc (`claude/news-integration-architecture.md`, project docs) that was NOT pasted. Interim: manual CSV `ts_utc,currency,name`. s_norm bucket masking by event deferred to M3. 17.3: 20 hand-labelled setups (user task) with sweep/D1-D3/array/G7/state-transition labels; engine must reproduce them exactly (V1).
