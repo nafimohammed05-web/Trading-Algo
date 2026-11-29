@@ -251,9 +251,11 @@ Added in M2 (2026-11-28) from this file's earlier reading of §7.2/§7.3, **to b
 
 | Item | Status |
 |------|--------|
-| Session clock `fx_engine/engine/session.py` (approved/blocked windows, phases active/manage_only/flatten/overnight_flat/closed, bias-freeze instant, DST-safe, vectorised + scalar) | Done, 26 tests in `tests/test_session.py` |
-| Primitives (§4.3): swings, ATR, pools, inefficiencies, displacement/CISD, premium/discount, efficiency | **BLOCKED: the spec text is not available to Claude** (not in the repo, Drive, or session transcript). Must not be invented. Needs the spec added to the repo (e.g. `docs/decision-engine-methodology-v2.md`) |
-| Calm test (§7.4), calendar integration | Needs §7.4 (definition of the "pre-event baseline") and a Tier-1 event source |
+| Session clock `fx_engine/engine/session.py` | Done, 26 tests. Window times verified against spec §7.2/§7.3 (2026-11-29): all match. Not yet modelled: Macro windows only when DXY active/directional (weight halved otherwise), PM Silver Bullet only when morning produced no trade (state-dependent, M3) |
+| Spec excerpts | `docs/spec-excerpts-v2.0.md` holds §4.3, §4.4, §7.2-7.4 and Appendix A notes (pasted 2026-11-29). Full pseudocode (A.1-A.5) NOT in repo |
+| Primitives `engine/primitives.py`: ATR (Wilder), swings, Tier A (prev period)/B/C pools, pool consumption, inefficiencies + inversion, CISD | Done, 20 tests. Interpretations flagged in docstrings (Wilder ATR, doji breaks a run, CISD fires on first close beyond run extreme, B-cluster = greedy) |
+| Not yet: order blocks (need displacement def.), Tier-A Asian/London session extremes (session hours not in pasted text), displacement, premium/discount, efficiency (§4.3 later parts / §8-10) | Need those spec sections |
+| Calm test + blackout state machine `engine/events.py` | Done, 13 tests. Event SOURCE undecided: only a CSV loader (`ts_utc,currency,name`). Escalation (2 events in 90 min) implemented; "event-distorted" s_norm buckets still unmasked |
 | 20 hand-labelled setups | Needs the user's labelling plus the primitives |
 
 Other facts about the code: `max_risk_pct`, `max_leverage` and `capital_base_gbp` are properties backed by module constants `MAX_RISK_PCT`, `MAX_LEVERAGE`, `CAPITAL_BASE_GBP`. `base_risk_pct` is checked both as a [G] bound (hard error) and in the [E] soft range check.
