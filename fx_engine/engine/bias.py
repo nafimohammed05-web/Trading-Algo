@@ -162,10 +162,10 @@ def _decide(B: float, thr: float) -> str:
 
 
 def compute_bias(*, d1: pd.DataFrame, h4: pd.DataFrame, price: float, tier_a_pools: list[P.Pool], atr_h1: float,
-                 b4_signal: int = 0, cfg: EngineConfig | None = None, b5_px: str = "d1") -> BiasResult:
+                 b4_signal: int = 0, cfg: EngineConfig | None = None, b5_px: str = "h4") -> BiasResult:
     """d1/h4: CLOSED bars at the 02:00 freeze (use ``closed_bars``).  ``price`` = last price at the freeze (B3).
-    Interpretation of a spec conflict: §6 prose says B5 uses the H4 close, Appendix A (which governs) uses the D1 close;
-    default b5_px='d1' follows the Appendix, 'h4' switches."""
+    Spec conflict RESOLVED by the owner (2026-11-29): B5 uses the H4 close (§6.5 prose is authoritative; the Appendix
+    A D1-close line is a copy-paste error).  b5_px='d1' remains available only for reproducing the Appendix."""
     cfg = cfg or EngineConfig()
     atr_d1 = P.atr(d1, cfg.atr_period)
     eq_tol = cfg.req_eq_tol * float(atr_d1.iloc[-1]) if np.isfinite(atr_d1.iloc[-1]) else 0.0
@@ -227,3 +227,9 @@ def decoupled(rho60: float, cfg: EngineConfig | None = None) -> bool:
     Distinct from the B4 sign-flip kill above (the two readings of G1 appear in different places of the spec)."""
     cfg = cfg or EngineConfig()
     return not np.isfinite(rho60) or abs(rho60) < cfg.rho_kill
+
+
+def g1_cascade_kill(b4_status: str) -> bool:
+    """Owner decision 2026-11-29: a flipped-correlation kill (|rho60| > rho_kill with the wrong sign) kills the ENTIRE
+    cascade for this instrument this session [G]; the rho_min_smt gate only zeroes B4 [E]."""
+    return b4_status == "killed_rho_flip"

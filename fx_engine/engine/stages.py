@@ -159,11 +159,7 @@ def classify_environment(e_d: float, k_arrays: int, p_pools: int, dxy: int, cfg:
     return "NEUTRAL"
 
 
-def count_opposing_pools(pools: list[P.Pool], direction: str, price: float, dol: float) -> int:
-    """P: un-breached opposing Tier A/B pools strictly between price and the DOL.  Opposing a short = lows
-    below price (targets side) ... Interpretation: pools lying on the path from price to DOL, i.e. between them."""
-    lo, hi = min(price, dol), max(price, dol)
-    return sum(1 for p in pools if p.tier in ("A", "B") and lo < p.price < hi)
+# K and P counting live in engine/targets.py (count_opposing_arrays / count_opposing_pools).
 
 
 # =============================== §10 entry array, stop, G7, G10 ==============================
