@@ -153,15 +153,13 @@ def inefficiencies(df: pd.DataFrame, atr_s: pd.Series, min_atr: float = 0.15, in
             continue
         height = hi - lo
         adm = bool(np.isfinite(a[i]) and height >= min_atr * a[i])
-        through = inv = None
-        for j in range(i + 1, len(df)):
-            # Interpretation: "closes fully through" = close beyond the far edge; inversion needs the extra buffer.
-            beyond = (lo - c[j]) if d == "bull" else (c[j] - hi)
-            if through is None and beyond > 0:
-                through = j
-            if beyond >= inversion_conf * a[j] and np.isfinite(a[j]):
-                inv = j
-                break
+        # Interpretation: "closes fully through" = close beyond the far edge; inversion needs the extra buffer.
+        beyond = (lo - c[i + 1:]) if d == "bull" else (c[i + 1:] - hi)
+        t_idx = np.flatnonzero(beyond > 0)
+        through = int(i + 1 + t_idx[0]) if len(t_idx) else None
+        with np.errstate(invalid="ignore"):
+            v_idx = np.flatnonzero(beyond >= inversion_conf * a[i + 1:])
+        inv = int(i + 1 + v_idx[0]) if len(v_idx) else None
         gaps.append(Gap(d, i, float(lo), float(hi), float((lo + hi) / 2), float(height), adm, through, inv))
     return gaps
 

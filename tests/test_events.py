@@ -122,3 +122,19 @@ def test_escalation_two_events_within_90min():
     c = E.Event(T + pd.Timedelta(days=3), "USD", "NFP")
     assert len(E.escalation_session_blocked([a, b, c])) == 1
     assert E.escalation_session_blocked([a, E.Event(T + pd.Timedelta(minutes=91), "EUR")]) == set()
+
+
+def test_validate_events():
+    ok = [E.Event(T, "USD", "CPI"), E.Event(T + pd.Timedelta(hours=1), "EUR", "ECB")]
+    assert E.validate_events(ok) == []
+    bad = [E.Event(T + pd.Timedelta(hours=1), "XXX", "a"), E.Event(T, "USD", "b")]
+    assert len(E.validate_events(bad)) == 2
+
+
+def test_distorted_buckets_cover_window_and_feed_snorm():
+    from fx_engine.data.snorm import session_and_bucket
+    d = E.distorted_buckets([E.Event(T, "USD", "CPI")])
+    s, b = session_and_bucket(pd.DatetimeIndex([T, T - pd.Timedelta(minutes=60), T + pd.Timedelta(minutes=120)]))
+    assert all((x, y) in d for x, y in zip(s, b))
+    s2, b2 = session_and_bucket(pd.DatetimeIndex([T + pd.Timedelta(minutes=180)]))
+    assert (s2[0], b2[0]) not in d

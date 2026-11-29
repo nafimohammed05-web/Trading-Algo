@@ -209,7 +209,7 @@ def candidate_arrays(df: pd.DataFrame, atr_s: pd.Series, dsp: Displacement, swee
             out.append(EntryArray("E2", float((hi + lo) / 2), _stop(dsp.direction, far, dsp.sweep_extreme, a, cfg), float(far), "ob"))
             break
     opp = "bull" if short else "bear"                    # E3
-    for g in P.inefficiencies(df.iloc[: dsp.detect_pos + 1], atr_s, cfg.req_gap_min, cfg.inversion_conf):
+    for g in P.inefficiencies(df.iloc[: dsp.detect_pos + 1], atr_s.iloc[: dsp.detect_pos + 1], cfg.req_gap_min, cfg.inversion_conf):
         if g.direction == opp and g.admissible and g.inverted_pos is not None and dsp.a < g.inverted_pos <= dsp.detect_pos:
             far = g.hi if short else g.lo
             out.append(EntryArray("E3", g.ce, _stop(dsp.direction, far, dsp.sweep_extreme, a, cfg), far, "inverted_fvg"))

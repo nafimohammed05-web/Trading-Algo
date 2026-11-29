@@ -173,3 +173,33 @@ def combine_phases(phases: list[pd.Series], index: pd.DatetimeIndex) -> pd.Serie
 
 
 SIZE_MULT = {NORMAL: 1.0, REENGAGE: 0.5}
+
+
+# ---- calendar hygiene + s_norm masking --------------------------------------------------------
+def validate_events(events: list[Event]) -> list[str]:
+    """Problems with a hand-maintained calendar (empty list = fine)."""
+    probs = []
+    for e in events:
+        if e.currency not in TIER1:
+            probs.append(f"{e.ts_utc}: unknown currency {e.currency!r}")
+        if e.ts_utc.tzinfo is None:
+            probs.append(f"{e.ts_utc}: naive timestamp")
+    ts = [e.ts_utc for e in events]
+    if ts != sorted(ts):
+        probs.append("events not sorted by ts_utc")
+    if len(set((e.ts_utc, e.currency, e.name) for e in events)) != len(events):
+        probs.append("duplicate events")
+    return probs
+
+
+def distorted_buckets(events: list[Event], before_min: int = 60, after_min: int = 120) -> set:
+    """(session_date, 5-min bucket) pairs touched by [T-before, T+after] of any event, for compute_snorm(distorted=...)
+    so those buckets take the neighbour fallback (§4.4)."""
+    from ..data.snorm import session_and_bucket
+    out = set()
+    for e in events:
+        idx = pd.date_range(e.ts_utc - pd.Timedelta(minutes=before_min), e.ts_utc + pd.Timedelta(minutes=after_min),
+                            freq="5min", tz="UTC")
+        s, b = session_and_bucket(idx)
+        out.update(zip(s, b))
+    return out
