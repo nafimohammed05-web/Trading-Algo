@@ -33,11 +33,12 @@ from . import primitives as P
 from . import scoring as SC
 from . import stages as S
 from . import targets as TG
+from .execution import Position, TradeRecord, simulate_entry_fill
 from .session import SessionClock
 
 TF_MIN = {"M1": 1, "M5": 5, "M15": 15, "H1": 60, "H4": 240, "D1": 1440}
-STATES = ("DORMANT", "ARMED", "SWEPT", "CONFIRMED", "PENDING", "IN_TRADE", "MANAGING")
-PM_SB_SIZE_MULT = 0.5      # PLACEHOLDER: spec says "reduced size (§11.2)" and §11.2 text was not supplied
+STATES = ("DORMANT", "ARMED", "SWEPT", "CONFIRMED", "PENDING", "IN_TRADE", "MANAGING", "HALTED")
+PM_SB_SIZE_MULT = 0.5      # §11.2 [E]: 0.5x base_risk_pct
 MIN_UNITS = 1.0            # PLACEHOLDER broker minimum
 
 
@@ -70,6 +71,7 @@ class InstrumentData:
     event_phase: pd.Series | None = None      # per M1; NORMAL if None
     calm: pd.Series | None = None             # per M1
     blocked_sessions: set = field(default_factory=set)   # §7.4 escalation
+    m1: pd.DataFrame | None = None            # M1 bid/ask bars for the fill simulator (None -> legacy TF_s mid fills)
 
 
 # =============================== supporting ledgers =================================================
@@ -99,22 +101,44 @@ class RiskLedger:
 
 @dataclass
 class Portfolio:
-    """Shared across instruments.  §13 text (correlation caps, P2/P6 budgets) was not supplied: only the position
-    count (max_positions) and the unleveraged notional budget are enforced."""
+    """Shared across instruments (§13): position count, unleveraged notional budget, correlation cap (G9) and a
+    directional-exposure WARNING (not a gate).  ``h1`` maps instrument -> H1 mid-close series for the 60-bar
+    correlation; Cascade registers its own."""
     cfg: EngineConfig
     equity: float
     positions: dict = field(default_factory=dict)       # inst -> notional GBP (pending + open)
+    directions: dict = field(default_factory=dict)      # inst -> 'long' | 'short'
+    h1: dict = field(default_factory=dict)
+    warnings: list = field(default_factory=list)
 
     def remaining_notional(self) -> float:
         return self.equity * self.cfg.max_leverage - sum(self.positions.values())
 
-    def allows(self, inst: str, notional: float) -> str | None:
+    def correlation(self, a: str, b: str, t: pd.Timestamp, window: int = 60) -> float:
+        if a not in self.h1 or b not in self.h1:
+            return float("nan")
+        ra = np.log(self.h1[a][self.h1[a].index + pd.Timedelta(hours=1) <= t]).diff()
+        rb = np.log(self.h1[b][self.h1[b].index + pd.Timedelta(hours=1) <= t]).diff()
+        j = pd.concat([ra, rb], axis=1, join="inner").dropna().iloc[-window:]
+        return float(j.corr().iloc[0, 1]) if len(j) >= window else float("nan")
+
+    def allows(self, inst: str, notional: float, t: pd.Timestamp | None = None, direction: str | None = None) -> str | None:
         if inst in self.positions:
             return "instrument_already_active"
         if len(self.positions) >= self.cfg.max_positions:
             return "max_positions"
         if notional > self.remaining_notional() + 1e-9:
             return "notional_exhausted"
+        if t is not None:
+            for other in self.positions:
+                rho = self.correlation(inst, other, t)
+                if np.isfinite(rho) and abs(rho) > self.cfg.rho_portfolio_cap:
+                    return f"correlation_cap_{other}"
+        if direction is not None and self.positions:
+            lng = sum(n for k, n in self.positions.items() if self.directions.get(k) == "long") + (notional if direction == "long" else 0.0)
+            sht = sum(n for k, n in self.positions.items() if self.directions.get(k) == "short") + (notional if direction == "short" else 0.0)
+            if (lng > 0 and lng > 2 * sht) or (sht > 0 and sht > 2 * lng):
+                self.warnings.append(dict(inst=inst, t=str(t), warning="net_exposure_imbalance", long=lng, short=sht))
         return None
 
 
@@ -138,6 +162,8 @@ class Order:
     size_mult: float
     notional_gbp: float
     gates: dict
+    is_pm: bool = False
+    is_reentry: bool = False
 
 
 class RejectionLog:
@@ -178,13 +204,16 @@ class Sess:
     reentries_used: int = 0
     last_stop_pos: int = -1
     morning_traded: bool = False
+    pm_stopout: bool = False
+    dol_touched: bool = False
+    halt_logged: set = field(default_factory=set)
 
 
 # =============================== the driver =========================================================
 class Cascade:
     def __init__(self, data: InstrumentData, cfg: EngineConfig | None = None, *, equity: float | None = None,
                  ledger: RiskLedger | None = None, portfolio: Portfolio | None = None, engine_logger=None,
-                 stage1_hook=None, extra_pools: list | None = None, kill_switch: bool = False):
+                 stage1_hook=None, extra_pools: list | None = None, kill_switch: bool = False, seed: int = 0):
         self.d = data
         self.cfg = cfg or EngineConfig()
         self.equity = equity if equity is not None else self.cfg.capital_base_gbp
@@ -209,6 +238,11 @@ class Cascade:
         self.order: Order | None = None
         self.lockout_until: pd.Timestamp | None = None
         self.gates_seen: dict = {}
+        self.rng = np.random.default_rng(seed)
+        self.position: Position | None = None
+        self.trades: list[TradeRecord] = []
+        self.portfolio.h1[data.inst] = data.h1["mid_close"] if len(data.h1) else pd.Series(dtype=float)
+        self.pm_trade_open = False
         self.bar_min = TF_MIN[data.tf_s]
         self.idx = data.bars.index
         self.per_day = 24 * 60 // self.bar_min
@@ -226,6 +260,8 @@ class Cascade:
 
     # ---------------------------------------------------------------- helpers
     def _log_state(self, new: str, trigger: str, t) -> None:
+        if self.state == "HALTED" and new != "HALTED":
+            return            # a circuit breaker holds until the session/week rolls (new session resets directly)
         if new != self.state:
             self.transitions.append(dict(inst=self.d.inst, bar_time=str(t), from_state=self.state, to_state=new,
                                          trigger=trigger, config_hash=self.hash))
@@ -387,13 +423,20 @@ class Cascade:
         df = self.d.bars
         lo = 0 if start is None else int(df.index.searchsorted(pd.Timestamp(start, tz="UTC") if pd.Timestamp(start).tzinfo is None else pd.Timestamp(start)))
         hi = len(df) if end is None else int(df.index.searchsorted(pd.Timestamp(end, tz="UTC") if pd.Timestamp(end).tzinfo is None else pd.Timestamp(end)))
+        m1 = self.d.m1
         m1i = self.d.m1_spread.index
+        one = pd.Timedelta(minutes=1)
         for i in range(max(lo, 1), hi):
             a = df.index[i]
-            if self.state in ("CONFIRMED", "PENDING"):
-                seg = m1i[(m1i >= a) & (m1i < a + pd.Timedelta(minutes=self.bar_min - 1))]
-                for t in seg:
-                    self.on_m1_close(t, i)
+            if self.state in ("CONFIRMED", "PENDING", "IN_TRADE"):
+                if m1 is not None:
+                    for t, row in m1.loc[a: a + pd.Timedelta(minutes=self.bar_min) - one].iterrows():
+                        if self.state not in ("CONFIRMED", "PENDING", "IN_TRADE"):
+                            break
+                        self.on_m1_close(t, i, row)
+                else:
+                    for t in m1i[(m1i >= a) & (m1i < a + pd.Timedelta(minutes=self.bar_min - 1))]:
+                        self.on_m1_close(t, i)
             self.on_bar_close(i)
 
     def on_bar_close(self, i: int) -> None:
@@ -425,11 +468,19 @@ class Cascade:
                 return
         st = self.clock.state(t_last)
         # ---- pending-order lifecycle first (works outside windows too) --------------------------------------
+        self._check_halt(t_close)
+        if s.dol is not None and not s.dol_touched and TG.dol_consumed(
+                s.dol, "long" if s.bias.bias == BI.LONG else "short",
+                float(d.bars["mid_high"].iloc[i]), float(d.bars["mid_low"].iloc[i])):
+            s.dol_touched = True
         if self.state == "PENDING":
             self._manage_pending(i, t_close, t_last, st)
         if self.state == "IN_TRADE":
-            if st.must_liquidate:
+            if d.m1 is None and st.must_liquidate:
                 self.events.append(dict(type="liquidate_all", inst=inst, bar_time=str(t_close)))
+            return
+        if self.state == "HALTED":
+            self._reject("G9", t_close, self.ledger.halted(s.date, t_close, cfg) or "halted")
             return
         if st.phase != "active":
             return
@@ -477,10 +528,20 @@ class Cascade:
         if self.state == "CONFIRMED":
             self._try_place(i, t_close, t_last, st, phase)
 
-    def on_m1_close(self, t: pd.Timestamp, i: int) -> None:
-        """Spread monitor (§10.6): lockout on spikes, cancel a pending order whose cost gate would now fail, retry a
-        deferred placement.  Called for M1 closes inside a TF_s bar (not the closing minute, handled by the bar step)."""
-        if self.sess is None or self.state not in ("CONFIRMED", "PENDING"):
+    def on_m1_close(self, t: pd.Timestamp, i: int, row=None) -> None:
+        """One M1 close.  With M1 bid/ask rows: simulate the entry fill and manage an open position (stops, ladder,
+        16:55 liquidation, circuit breaker).  Always: spread monitor (§10.6) for CONFIRMED/PENDING setups."""
+        if self.sess is None:
+            return
+        if row is not None and self.state == "PENDING" and self.order is not None:
+            fp = simulate_entry_fill(self.order, row)
+            if fp is not None:
+                self._fill(t, i, row, fp)
+                return
+        if row is not None and self.state == "IN_TRADE" and self.position is not None:
+            self._manage_position(t, i, row)
+            return
+        if self.state not in ("CONFIRMED", "PENDING"):
             return
         sp, sn = self._quote(t)
         if S.spread_lockout(sp, sn, self.cfg):
@@ -496,6 +557,69 @@ class Cascade:
             if not S.cost_gate(sp, e_lit, s_lit, sn, self.cfg.k_commission, self.cfg.f_conv_price_units, self.cfg):
                 self.rej.add(self.d.inst, "G10", t, "cost_gate_cancel_pending", spread=sp, s_norm=sn)
                 self._cancel_order("cost_gate", t, to_state="CONFIRMED")
+
+    # ---------------------------------------------------------------- M4: fills and position management
+    def _fill(self, t, i: int, row, fill_px: float) -> None:
+        o, d = self.order, self.d
+        spread = float(row["ask_close"] - row["bid_close"]) if "ask_close" in row else float(self.d.m1_spread.asof(t))
+        atr = float(d.atr_s.iloc[min(i, len(d.atr_s) - 1)])
+        self.position = Position(o, t, fill_px, spread, atr, self.cfg, self.rng, float(d.gbp_per_quote(t)),
+                                 is_reentry=o.is_reentry, is_pm_sb=o.is_pm, config_hash=self.hash)
+        self.events.append(dict(type="order_filled", inst=d.inst, bar_time=str(t), entry=fill_px, qty=o.qty))
+        self.sess.open_trade = True
+        self.sess.morning_traded = True
+        self._log_state("IN_TRADE", "filled", t)
+        ev = self.position.on_m1(t, row, same_bar_as_fill=True)
+        self.events.extend(ev)
+        if self.position.closed:
+            self._on_closed(t, i)
+
+    def _manage_position(self, t, i: int, row) -> None:
+        st = self.clock.state(t)
+        halted = self.ledger.halted(self.sess.date, t, self.cfg) is not None
+        if st.assert_flat:
+            self.events.append(dict(type="critical_fault", inst=self.d.inst, bar_time=str(t), reason="position_open_at_1700"))
+        ev = self.position.on_m1(t, row, liquidate=st.must_liquidate or st.assert_flat, halt=halted)
+        self.events.extend(ev)
+        if self.position.closed:
+            self._on_closed(t, i)
+
+    def _on_closed(self, t, i: int) -> None:
+        s, rec = self.sess, self.position.rec
+        self.trades.append(rec)
+        self.ledger.record(s.date, t, rec.realised_r)
+        self.portfolio.positions.pop(self.d.inst, None)
+        self.portfolio.directions.pop(self.d.inst, None)
+        self.position = None
+        self.order = None
+        self.sweep = None
+        s.open_trade = False
+        if rec.realised_r < 0:
+            s.stopouts += 1
+            s.last_stop_pos = i
+            if rec.is_pm_sb:
+                s.pm_stopout = True
+        self._log_state("ARMED", "closed_" + rec.exit_reason, t)
+        self._check_halt(t)
+
+    def _check_halt(self, t) -> None:
+        """§12.8 circuit breaker: daily 2.0R / weekly 5.0R realised.  A weekly halt persists into later sessions of the
+        same week (ledger keyed by the NY week anchored Sun 17:00 - equivalent to a Monday 00:00 reset because no
+        trading window opens before Monday 02:00)."""
+        h = self.ledger.halted(self.sess.date, t, self.cfg)
+        if h is None or self.state == "HALTED":
+            return
+        key = (h, self.ledger.week_key(t) if h == "weekly_halt" else self.sess.date)
+        if key not in self.sess.halt_logged:
+            self.sess.halt_logged.add(key)
+            self.events.append(dict(type="circuit_breaker", inst=self.d.inst, bar_time=str(t), trigger=h,
+                                    config_hash=self.hash))
+            if self.eng is not None:
+                self.eng.circuit_breaker(h, 0.0, "halted")
+        if self.state == "PENDING":
+            self._cancel_order(h, t)
+        if self.state != "IN_TRADE":
+            self._log_state("HALTED", h, t)
 
     # ---------------------------------------------------------------- stage helpers
     def _new_session(self, sd: pd.Timestamp, t) -> None:
@@ -537,9 +661,10 @@ class Cascade:
         e_lit, s_lit = S.order_prices(o.direction, o.entry, o.stop, sp)
         gate_ok = S.cost_gate(sp, e_lit, s_lit, sn, self.cfg.k_commission, self.cfg.f_conv_price_units, self.cfg)
         lock = self.lockout_until is not None and t_last < self.lockout_until
+        sim = d.m1 is not None            # fills come from the M1 bid/ask simulator, not from TF_s mid
         new, why = LC.pending_fate(
-            LC.PendingOrder(o.direction, o.entry, o.placed_pos), pos=i, bar_close=float(r.mid_close), low=float(r.mid_low),
-            high=float(r.mid_high), array_far_edge=o.far_edge, dol_price=o.dol, in_window=bool(st.g3_admissible),
+            LC.PendingOrder(o.direction, o.entry, o.placed_pos), pos=i, bar_close=float(r.mid_close),
+            low=float('inf') if sim else float(r.mid_low), high=float('-inf') if sim else float(r.mid_high), array_far_edge=o.far_edge, dol_price=o.dol, in_window=bool(st.g3_admissible),
             cost_gate_ok=bool(gate_ok), spread_lockout=bool(lock), flat_deadline=st.phase != "active",
             kill_switch=self.kill_switch, order_expiry=self.cfg.order_expiry)
         if new == "IN_TRADE":
@@ -708,11 +833,33 @@ class Cascade:
                 self._log_state("MANAGING", "dol_exhausted", t_close)
                 return
             s.dol = dol
+        # PM silver bullet (§11.2, [E]): all conditions must hold
+        pm = set(st.windows) == {"pm_sb"}
+        if pm:
+            why_pm = None
+            if sw.tier == "C":
+                why_pm = "pm_sb_tier_c_excluded"
+            elif s.pm_stopout:
+                why_pm = "pm_sb_no_reentry_after_stopout"
+            elif s.dol_touched:
+                why_pm = "pm_sb_dol_already_reached"
+            elif s.orders_placed < 1:
+                why_pm = "pm_sb_no_valid_am_setup"
+            elif not self.clock.in_window(pd.DatetimeIndex([self.idx[sw.pos]]), "pm_sb")[0]:
+                why_pm = "pm_sb_sequence_not_formed_in_window"
+            if why_pm:
+                self._reject("G3", t_close, why_pm, dedupe=False)
+                self.sweep = None
+                self._log_state("ARMED", why_pm, t_close)
+                return
         # re-entry / one-trade-per-session handling (§12.6)
         size_mult_extra = 1.0
         if s.open_trade:
             return
         if s.stopouts >= 1:
+            if s.pm_stopout:
+                self._reject("G9", t_close, "reentry_after_pm_stopout", dedupe=False)
+                return
             ok, m, why = TG.reentry_allowed(reentries_used=s.reentries_used, dol_unbreached=True, bias_unchanged=True,
                                             dollar_agrees=True, fresh_sequence_after_stop=sw.pos > s.last_stop_pos, g10_ok=True)
             if not ok:
@@ -790,7 +937,7 @@ class Cascade:
             self._reject("G9", t_close, "notional_exhausted_or_below_min", dedupe=False)
             return
         notional = qty * base_to_gbp
-        blocked = self.portfolio.allows(inst, notional)
+        blocked = self.portfolio.allows(inst, notional, t_close, direction)
         if blocked:
             self._reject("G9", t_close, blocked, dedupe=False)
             return
@@ -800,8 +947,9 @@ class Cascade:
                               arrays=self._htf_arrays(t_close), atr_h1=atr_h1)
         lad = TG.apply_min_tranche(lad, qty, MIN_UNITS)
         self.order = Order(inst, direction, sel.entry, sel.stop, e_lit, s_lit, qty, i, sel.rank, sel.far_edge, dol.level,
-                           score.total, sw.tier, self.env, lad, mult, notional, dict(gates))
+                           score.total, sw.tier, self.env, lad, mult, notional, dict(gates), is_pm=pm, is_reentry=s.stopouts >= 1)
         self.portfolio.positions[inst] = notional
+        self.portfolio.directions[inst] = direction
         s.orders_placed += 1
         if s.stopouts >= 1:
             s.reentries_used += 1
@@ -822,9 +970,8 @@ class Cascade:
         return "tf_s"
 
     def _path_obstructed(self, entry: float, dol: float, direction: str, atr_h1: float, t_close) -> bool:
-        """Interpretation: an opposing H1+ array whose near edge lies within 1.0 ATR(H1) of entry on the way to the DOL."""
-        near = TG.first_opposing_array(entry, dol, self._htf_arrays(t_close), direction)
-        return near is not None and abs(near - entry) <= atr_h1
-
+        """Owner decision: an opposing H1+ array obstructs when its high-low range overlaps [entry, DOL]; distance from
+        entry is irrelevant (no ATR proximity filter)."""
+        return TG.count_opposing_arrays(self._htf_arrays(t_close), direction, entry, dol, "H1") > 0
 
 cfg_lookback = 20

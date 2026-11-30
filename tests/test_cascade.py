@@ -146,7 +146,8 @@ class TestRejections:
         led.record(pd.Timestamp("2024-01-09"), pd.Timestamp("2024-01-09 10:00", tz="UTC"), -2.0)
         c = run(build(), ledger=led)
         assert any(r["reason"] == "daily_halt" for r in self.rows(c, "G9"))
-        assert not any(e["type"] == "order_placed" for e in c.events)
+        assert any(e["type"] == "circuit_breaker" and e["trigger"] == "daily_halt" for e in c.events)
+        assert c.state == "HALTED" and not any(e["type"] == "order_placed" for e in c.events)
 
     def test_portfolio_max_positions(self):
         cfg = EngineConfig()
@@ -185,3 +186,19 @@ class TestSessionRollover:
         c.idx = d.bars.index
         c.on_bar_close(len(d.bars) - 1)
         assert c.sess.date == pd.Timestamp("2024-01-10") and c.state == "DORMANT" and not c.sess.froze
+
+
+class TestPmSilverBullet:
+    def test_pm_requires_an_am_setup_and_logs_reason(self):
+        c = C.Cascade(build(row0="2024-01-09 19:05"), EngineConfig(), stage1_hook=hook(), extra_pools=[POOL])
+        c.run()
+        assert any(r["reason"] == "pm_sb_no_valid_am_setup" for r in c.rej.rows)
+        assert not any(e["type"] == "order_placed" for e in c.events)
+
+    def test_pm_places_half_size_when_am_valid_and_dol_untouched(self):
+        c = C.Cascade(build(row0="2024-01-09 19:05"), EngineConfig(), stage1_hook=hook(), extra_pools=[POOL])
+        c.on_bar_close(20)
+        c.sess.orders_placed = 1                      # an AM sequence passed stages 1-6 but produced no fill
+        c.run(start="2024-01-09 18:00")
+        placed = [e for e in c.events if e["type"] == "order_placed"]
+        assert len(placed) == 1 and c.order.is_pm and c.order.size_mult == 0.5

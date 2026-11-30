@@ -110,4 +110,4 @@ def build_instrument_data(store, inst: str, start: str, end: str, events: list[E
     return InstrumentData(
         inst=inst, tf_s=tfs, bars=bars, barc=barc, h1=h1, h4=h4, d1=d1, atr_s=atr_s, atr15_at=atr15_at, atrh1_at=atrh1_at,
         m1_spread=m1["spread"], m1_snorm=m1_snorm, dxy=dxy, gbp_per_quote=gbp_per_quote_fn(store, inst, t0 - lead, t1),
-        event_phase=phase, calm=calm, blocked_sessions=blocked)
+        event_phase=phase, calm=calm, blocked_sessions=blocked, m1=m1)
