@@ -409,3 +409,11 @@ Spec: `claude/decision-engine-methodology-v2.md` (project docs; not stored in th
 - §16 — Limitations and risks
 - §17 — Implementation architecture, build order and exit criteria, open decisions, security
 - Appendix A — reference pseudocode (governs over prose)
+
+
+## Status 2026-11-30 (end of day)
+- M4 committed (a99a5cb). Owner rulings: PM SB window 14:00-15:00 (§7.2); halts logged as circuit_breaker with gate G6 (daily) / G7 (weekly); G9 correlation = reject; "AM setup valid" = order placed (Stage 5), fill not required.
+- `data/events/tier1_events.csv` seeded with 2024 NFP/FOMC/ECB/BoE (UTC, DST-corrected; ECB 11 Apr 2024 missing).
+- Smoke runs (`scripts/smoke_run.py INST START END`), Mar-Jun 2024 EURUSD/GBPUSD with events: 0 orders. Top rejections: bias_flat, G7 chasing, G10 cost_gate_deferred, outside window.
+- Next: inspect cost-gate deferrals on NFP/FOMC days (stop, spread, cost share); `circuit_breaker` events should carry gate G6/G7 field (verify).
+- Owed from owner: 20 labelled setups (data/reference/setups/setups_to_label.csv), real-DXY check before M5 (issue #1).
