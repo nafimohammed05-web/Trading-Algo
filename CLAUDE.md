@@ -417,3 +417,8 @@ Spec: `claude/decision-engine-methodology-v2.md` (project docs; not stored in th
 - Smoke runs (`scripts/smoke_run.py INST START END`), Mar-Jun 2024 EURUSD/GBPUSD with events: 0 orders. Top rejections: bias_flat, G7 chasing, G10 cost_gate_deferred, outside window.
 - Next: inspect cost-gate deferrals on NFP/FOMC days (stop, spread, cost share); `circuit_breaker` events should carry gate G6/G7 field (verify).
 - Owed from owner: 20 labelled setups (data/reference/setups/setups_to_label.csv), real-DXY check before M5 (issue #1).
+
+## Status 2026-12-02
+- Cost gate is structural on EURUSD/GBPUSD: median R is 2.7-3.1x the quoted spread, only ~1-2% of scanner candidates pass 0.10 at OANDA spreads (USDJPY 17%, XAUUSD 39%). G10 formula is (spread+k_c+f_conv)/R, no double count; stop construction matches §10.2. Governance blocks loosening spread_gate_pct (G-bounds 0.05-0.10). Open: owner to state real venue spread/commission (k_commission is a venue measurement, §17.6). Uncommitted experiment: `spread_factor` in dataprep.
+- Real DXY (MarketWatch/ICE daily, `data/reference/real_dxy_2019_2024.csv`, from owner's other session): check vs synthetic = corr 0.988 on 248 days (16:59 NY bar), 0.958 on 822 days (last M1 close at/before 17:00 NY), 0.883 (midnight alignment); FAILS 0.99. Worst days are single-day offsets and zero-return rows in the reference (e.g. 2022-10-05), so reference glitches likely dominate - issue #1 stays open pending a cleaned comparison.
+- ECB 2024-04-11 added at 12:15 UTC (14:15 CEST; the pasted 11:15Z was wrong).
