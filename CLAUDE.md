@@ -422,3 +422,9 @@ Spec: `claude/decision-engine-methodology-v2.md` (project docs; not stored in th
 - Cost gate is structural on EURUSD/GBPUSD: median R is 2.7-3.1x the quoted spread, only ~1-2% of scanner candidates pass 0.10 at OANDA spreads (USDJPY 17%, XAUUSD 39%). G10 formula is (spread+k_c+f_conv)/R, no double count; stop construction matches §10.2. Governance blocks loosening spread_gate_pct (G-bounds 0.05-0.10). Open: owner to state real venue spread/commission (k_commission is a venue measurement, §17.6). Uncommitted experiment: `spread_factor` in dataprep.
 - Real DXY (MarketWatch/ICE daily, `data/reference/real_dxy_2019_2024.csv`, from owner's other session): check vs synthetic = corr 0.988 on 248 days (16:59 NY bar), 0.958 on 822 days (last M1 close at/before 17:00 NY), 0.883 (midnight alignment); FAILS 0.99. Worst days are single-day offsets and zero-return rows in the reference (e.g. 2022-10-05), so reference glitches likely dominate - issue #1 stays open pending a cleaned comparison.
 - ECB 2024-04-11 added at 12:15 UTC (14:15 CEST; the pasted 11:15Z was wrong).
+
+## Status 2026-12-03
+- Venue: owner will likely fund a raw-spread ECN first (Scenario B: ~0.3 pip EURUSD + ~$7/lot round trip); OANDA retail kept as Scenario A. Not yet modelled in config.
+- DXY: weekly return corr 0.9945 raw / 0.996 cleaned (daily 0.975 cleaned) -> passes 0.99 on weekly; owner-chosen interpretation, see `data/reference/real_dxy_weekly_check_result.json`. Manifest `real_dxy_check_owed` not changed yet.
+- Smoke Mar-Jun 2024 USDJPY/XAUUSD (with events): 0 orders; G2 bias_flat ~75% of sessions (64/65 of ~85) is the dominant blocker, not the cost gate.
+- Trader thesis received (owner trades GBPJPY, M5 entry chart, 1m BOS trigger). GBPJPY is NOT in the store/universe (Table 2.1); decision pending. base_risk_pct 1% is outside [G] 0.25-0.75%.
