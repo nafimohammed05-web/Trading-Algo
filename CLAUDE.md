@@ -428,3 +428,10 @@ Spec: `claude/decision-engine-methodology-v2.md` (project docs; not stored in th
 - DXY: weekly return corr 0.9945 raw / 0.996 cleaned (daily 0.975 cleaned) -> passes 0.99 on weekly; owner-chosen interpretation, see `data/reference/real_dxy_weekly_check_result.json`. Manifest `real_dxy_check_owed` not changed yet.
 - Smoke Mar-Jun 2024 USDJPY/XAUUSD (with events): 0 orders; G2 bias_flat ~75% of sessions (64/65 of ~85) is the dominant blocker, not the cost gate.
 - Trader thesis received (owner trades GBPJPY, M5 entry chart, 1m BOS trigger). GBPJPY is NOT in the store/universe (Table 2.1); decision pending. base_risk_pct 1% is outside [G] 0.25-0.75%.
+
+## Next session (2026-12-03 end of day)
+1. Owner decisions pending: add GBPJPY to universe (and dollar-bias rule for crosses)? pre-fill setup labels as a provisional column?
+2. Investigate G2 bias_flat (~75% of sessions on USDJPY/XAUUSD Mar-Jun 2024): print B1-B5 components on sample sessions.
+3. Model venue Scenario B (ECN: spread ~0.3 pip + k_commission ~0.7 pip RT) via config, never loosening G-bounds.
+4. Owner still owes: 20 setup labels (data/reference/setups/gallery.html), venue confirmation, textbook trade examples.
+5. Dropped the uncommitted `spread_factor` experiment (venue cost belongs in k_commission / quoted spreads).
