@@ -30,9 +30,10 @@ def make_ticks(start: str, minutes: int, per_min: int = 4, seed: int = 0, base: 
 
 # --------------------------------------------------------------------------- universe
 class TestUniverse:
-    def test_eight_traded_instruments(self):
-        assert set(TRADED) == {"EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD", "XAUUSD"}
-        assert "GBPJPY" not in TRADED
+    def test_traded_instruments_include_owner_gbpjpy(self):
+        assert set(TRADED) == {"EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD", "XAUUSD", "GBPJPY"}
+        # GBPJPY added to the universe by owner decision 2026-12-04 (spec Table 2.1 lists 8; owner's primary instrument)
+        assert "USDSEK" not in TRADED
 
     def test_usdsek_is_reference_only(self):
         assert "USDSEK" in REFERENCE and "USDSEK" not in TRADED

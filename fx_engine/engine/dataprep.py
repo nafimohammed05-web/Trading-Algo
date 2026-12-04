@@ -35,7 +35,9 @@ def _known_at(series: pd.Series, bar_min: int, target: pd.DatetimeIndex) -> np.n
 def gbp_per_quote_fn(store: Path, inst: str, lo, hi):
     """GBP per unit of the pair's quote currency, from H1 mids (USD legs via GBPUSD)."""
     gbpusd = _bars(store, "GBPUSD", "H1", lo, hi)["mid_close"]
-    if inst in QUOTE_VIA_USD:
+    if inst == "GBPJPY":                       # quote currency is JPY: GBP per JPY = 1 / GBPJPY
+        ser = 1.0 / _bars(store, inst, "H1", lo, hi)["mid_close"]
+    elif inst in QUOTE_VIA_USD:
         usdq = _bars(store, inst, "H1", lo, hi)["mid_close"]
         ser = (1.0 / usdq) * (1.0 / gbpusd.reindex(usdq.index).ffill())
     else:

@@ -435,3 +435,8 @@ Spec: `claude/decision-engine-methodology-v2.md` (project docs; not stored in th
 3. Model venue Scenario B (ECN: spread ~0.3 pip + k_commission ~0.7 pip RT) via config, never loosening G-bounds.
 4. Owner still owes: 20 setup labels (data/reference/setups/gallery.html), venue confirmation, textbook trade examples.
 5. Dropped the uncommitted `spread_factor` experiment (venue cost belongs in k_commission / quoted spreads).
+
+## Status 2026-12-04
+- Owner decisions: GBPJPY added to TRADED (deviation from Table 2.1's 8); dollar bias for GBPJPY via USDJPY/GBPUSD proxy for B4 (NOT yet implemented in cascade - bias/dollar-agreement code still USD-pair only); provisional setup labels (`scripts/prelabel_setups.py` -> `label_provisional`/`label_basis`, rule-based, human_verdict untouched); venue = OANDA retail primary, ECN as M5 sensitivity.
+- GBPJPY M1 download started via `scripts/oanda_m1.py download` (resumable; raw only). `build` NOT yet run (it rebuilds every instrument + manifest). `dataprep.gbp_per_quote_fn` handles GBPJPY (1/GBPJPY).
+- Bias diagnosis (USDJPY Mar-Jun 2024, 85 sessions): B1 is 0 on only 4 sessions (+-2 otherwise), B2 never 0 (+-1), B3 mostly +1, B4 almost always 0 (3/85), B5 +-1. |B|>=3 on 25% of sessions = bias_flat 75%. G2 behaves as specified (max |B| 6, threshold 3); not a B1 bug.

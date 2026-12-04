@@ -5,7 +5,7 @@ from __future__ import annotations
 TRADED: tuple[str, ...] = (
     "EURUSD", "GBPUSD", "USDJPY", "USDCHF",
     "AUDUSD", "USDCAD", "NZDUSD",
-    "XAUUSD",
+    "XAUUSD", "GBPJPY",
 )
 
 # Read-only reference series - never traded.  USDSEK exists only to build the synthetic DXY.
