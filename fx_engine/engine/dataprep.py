@@ -16,7 +16,7 @@ from . import primitives as P
 from .cascade import DxyData, InstrumentData, TF_MIN
 from .session import SessionClock
 
-TF_S = {"EURUSD": "M5", "GBPUSD": "M5"}          # §4.2: M5 for EURUSD/GBPUSD, M15 otherwise
+TF_S = {"EURUSD": "M5", "GBPUSD": "M5", "GBPJPY": "M5"}   # GBPJPY M5 by owner (trades M5)          # §4.2: M5 for EURUSD/GBPUSD, M15 otherwise
 TF_C = {"M5": "M15", "M15": "H1"}
 QUOTE_VIA_USD = {"USDJPY": ("USDJPY", True), "USDCHF": ("USDCHF", True), "USDCAD": ("USDCAD", True)}
 

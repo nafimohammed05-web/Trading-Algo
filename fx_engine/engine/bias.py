@@ -201,6 +201,9 @@ def compute_dollar_bias(*, valid: bool, d1: pd.DataFrame, h4: pd.DataFrame, pric
     return (USD_UP if b >= cfg.dxy_bias_threshold else USD_DOWN if b <= -cfg.dxy_bias_threshold else USD_FLAT), b
 
 
+CROSS_PROXY = {"GBPJPY": ("GBPUSD", "USDJPY")}      # crosses scored from their USD legs (no DXY)
+
+
 def required_dollar_direction(pair: str, bias: str) -> str:
     """USD-quote (EUR/GBP/AUD/NZD/XAU vs USD): pair LONG needs USD down.  USD-base: pair LONG needs USD up."""
     long = bias == LONG

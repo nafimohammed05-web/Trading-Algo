@@ -213,7 +213,8 @@ class Sess:
 class Cascade:
     def __init__(self, data: InstrumentData, cfg: EngineConfig | None = None, *, equity: float | None = None,
                  ledger: RiskLedger | None = None, portfolio: Portfolio | None = None, engine_logger=None,
-                 stage1_hook=None, extra_pools: list | None = None, kill_switch: bool = False, seed: int = 0):
+                 stage1_hook=None, extra_pools: list | None = None, kill_switch: bool = False, seed: int = 0,
+                 proxy_legs: dict | None = None):
         self.d = data
         self.cfg = cfg or EngineConfig()
         self.equity = equity if equity is not None else self.cfg.capital_base_gbp
@@ -224,6 +225,7 @@ class Cascade:
         self.ledger = ledger or RiskLedger()
         self.portfolio = portfolio or Portfolio(self.cfg, self.equity)
         self.stage1_hook = stage1_hook
+        self.proxy_legs = proxy_legs or {}          # {leg pair: Cascade} for crosses (GBPJPY = GBPUSD x USDJPY)
         self.extra_pools = list(extra_pools or [])
         self.kill_switch = kill_switch
         self.events: list[dict] = []
@@ -362,6 +364,33 @@ class Cascade:
         else:
             self._log_state("ARMED", "frozen_bias_ok", t_close)
 
+    def leg_bias(self, t_close: pd.Timestamp) -> str:
+        """Frozen bias of this (leg) instrument at ``t_close``, computed with its own bars/DXY; used for cross proxies."""
+        i = int(self.d.bars.index.searchsorted(t_close - pd.Timedelta(minutes=self.bar_min), "left"))
+        if i <= 0 or i >= len(self.d.bars):
+            return BI.FLAT
+        saved = self.sess
+        self.sess = Sess(date=pd.Timestamp(t_close).normalize())
+        try:
+            self._stage1_real(i, t_close)
+            return self.sess.bias.bias if self.sess.bias is not None else BI.FLAT
+        finally:
+            self.sess = saved
+
+    def _cross_b4(self, t_close: pd.Timestamp) -> tuple[int, str]:
+        """Cross proxy for B4 (owner 2026-12-05, minimum version).  GBPJPY = GBPUSD x USDJPY, so the legs imply a GBPJPY
+        direction only when GBPUSD and USDJPY biases point the SAME way in pair terms (both LONG: GBP up vs USD and JPY
+        down vs USD -> GBPJPY long; both SHORT -> short).  Equal DOLLAR direction would net out, so it carries no signal.
+        Flat or opposed legs -> 0."""
+        legs = [self.proxy_legs[k].leg_bias(t_close) for k in ("GBPUSD", "USDJPY") if k in self.proxy_legs]
+        if len(legs) != 2:
+            return 0, "no_legs"
+        if legs[0] == legs[1] == BI.LONG:
+            return 1, "ok"
+        if legs[0] == legs[1] == BI.SHORT:
+            return -1, "ok"
+        return 0, "legs_flat_or_mixed"
+
     def _stage1_real(self, i: int, t_close: pd.Timestamp) -> bool:
         s, d, cfg, inst = self.sess, self.d, self.cfg, self.d.inst
         d1c, h4c = BI.closed_bars(d.d1, "D1", t_close), BI.closed_bars(d.h4, "H4", t_close)
@@ -375,7 +404,10 @@ class Cascade:
         arrays = self._htf_arrays(t_close)
         # B4 (location gate needs the DOL for the divergence's implied direction)
         b4 = (0, "no_dxy")
-        if d.dxy is not None:
+        cross = inst in BI.CROSS_PROXY and bool(self.proxy_legs)
+        if cross:
+            b4 = self._cross_b4(t_close)
+        elif d.dxy is not None:
             loc, _, w0 = self._local(i, back=300)
             dx = d.dxy.s[d.dxy.s.index.isin(loc.index)]
             sig, st = BI.divergence_signal(inst, loc, dx, True, cfg)
@@ -394,7 +426,9 @@ class Cascade:
         s.bias = BI.compute_bias(d1=d1c, h4=h4c, price=price, tier_a_pools=a_pools, atr_h1=atr_h1,
                                  b4_signal=b4[0], cfg=cfg)
         # dollar bias
-        if d.dxy is None:
+        if cross:
+            s.dxy_bias, s.dxy_B = BI.USD_FLAT, 0.0      # no USD leg: the leg proxy replaces the dollar gate (below)
+        elif d.dxy is None:
             s.dxy_bias = BI.USD_FLAT_INVALID
         else:
             dxs = d.dxy.s[d.dxy.s.index + pd.Timedelta(minutes=self.bar_min) <= t_close]
@@ -410,7 +444,12 @@ class Cascade:
                                                              tier_a_pools=dpools, atr_h1=a_h1, cfg=cfg)
             else:
                 s.dxy_bias, s.dxy_B = BI.USD_FLAT_INVALID, 0.0
-        agrees = BI.dollar_agrees(inst, s.bias.bias, s.dxy_bias, cfg.dxy_agree_mode) and BI.direction_permitted(inst, s.bias.bias)
+        if cross:
+            # not contradicted: reject only when the proxy points opposite to the bias (flat/mixed legs pass) - owner may tighten
+            opp = b4[0] != 0 and ((b4[0] > 0) != (s.bias.bias == BI.LONG))
+            agrees = (not opp) and BI.direction_permitted(inst, s.bias.bias) and s.bias.bias != BI.FLAT
+        else:
+            agrees = BI.dollar_agrees(inst, s.bias.bias, s.dxy_bias, cfg.dxy_agree_mode) and BI.direction_permitted(inst, s.bias.bias)
         if s.bias.bias != BI.FLAT:
             direction = "long" if s.bias.bias == BI.LONG else "short"
             s.dol = TG.select_dol(price, direction, a_pools + self._swing_pools(i), atr_h1)
