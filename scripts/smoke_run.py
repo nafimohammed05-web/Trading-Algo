@@ -7,7 +7,13 @@ t = time.time()
 from fx_engine.engine import events as EV
 ev = EV.load_events_csv('data/events/tier1_events.csv')
 d = build_instrument_data('data/store', inst, a, b, events=ev)
-c = Cascade(d); c.run(start=a, end=b)
+from fx_engine.engine import bias as BI
+legs = {}
+for leg in BI.CROSS_PROXY.get(inst, ()):
+    legs[leg] = Cascade(build_instrument_data('data/store', leg, a, b, events=ev))
+c = Cascade(d, proxy_legs=legs); c.run(start=a, end=b)
+import pandas as pd
+print('bias sessions', collections.Counter(str(x.get('trigger')) for x in c.transitions if x.get('to') in ('ARMED','DORMANT')).most_common(6)) if False else None
 print(inst, 'secs', round(time.time() - t))
 print(collections.Counter((r['gate'], r['reason']) for r in c.rej.rows).most_common(12))
 print(collections.Counter(e['type'] for e in c.events))

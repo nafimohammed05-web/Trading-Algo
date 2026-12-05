@@ -25,6 +25,7 @@ _PREC = {BLOCKED: 5, PRE: 4, IMPULSE: 3, SETTLING: 2, REENGAGE: 1, NORMAL: 0}
 
 PAIR_CCYS = {
     "EURUSD": ("EUR", "USD"), "GBPUSD": ("GBP", "USD"), "USDJPY": ("USD", "JPY"), "USDCHF": ("USD", "CHF"),
+    "GBPJPY": ("GBP", "JPY"),
     "AUDUSD": ("AUD", "USD"), "USDCAD": ("USD", "CAD"), "NZDUSD": ("NZD", "USD"),
     "XAUUSD": ("USD",),           # §7.4: gold is blacked out on the USD list
 }

@@ -676,7 +676,7 @@ class Cascade:
         return EV.NORMAL if pd.isna(v) else v
 
     def _rho(self, i: int) -> float:
-        if self.d.dxy is None or i < 61:
+        if self.d.dxy is None or i < 61 or self.d.inst in BI.CROSS_PROXY:      # crosses have no USD-leg correlation test
             return float("nan")
         loc = self.d.bars["mid_close"].iloc[i - 80: i + 1]
         dx = self.d.dxy.s["mid_close"]
