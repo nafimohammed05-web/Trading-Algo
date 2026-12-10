@@ -29,6 +29,22 @@ OUTCOMES = ["g7_no_valid_array", "g8_rr_insufficient", "g9_stop_too_wide", "g10_
             "score_below_floor", "order_placed", "other", "open_at_end"]
 
 
+ECN_NOTE = ("ECN assumptions (NOT confirmed, replace when a broker is chosen): GBPJPY spread 1.0 pip (0.010 yen) + "
+            "commission 0.0105 yen round turn; every other instrument spread = 0.30 x OANDA median quote, commission = "
+            "$7 per 100k units round turn converted to quote-currency price units (XAUUSD $7 per 100 oz = 0.07).")
+
+
+def ecn_assumptions(inst: str, price: float, oanda_median: float) -> tuple[float, float]:
+    """(median ECN spread, round-turn commission) in price units."""
+    if inst == "GBPJPY":
+        return 0.010, 0.0105
+    spread = 0.30 * oanda_median
+    if inst == "XAUUSD":
+        return spread, 0.07
+    usd_base = inst in ("USDJPY", "USDCHF", "USDCAD")
+    return spread, 0.00007 * (price if usd_base else 1.0)
+
+
 def run(a) -> None:
     from fx_engine.config.params import EngineConfig
     from fx_engine.engine import bias as BI, events as EV, targets as TG
@@ -37,12 +53,17 @@ def run(a) -> None:
 
     ev = EV.load_events_csv("data/events/tier1_events.csv")
     cfg = EngineConfig()
-    d = build_instrument_data("data/store", a.inst, a.start, a.end, events=ev)
+    d = build_instrument_data("data/store", a.inst, a.start, a.end, events=ev, tf_s=a.tf)
     factor = 1.0
     if a.venue == "ecn":
         med = float(d.m1_spread.median()) if len(d.m1_spread) else float("nan")
-        factor = a.ecn_spread / med
-        cfg = dataclasses.replace(cfg, k_commission=a.ecn_comm)
+        spread_t, comm = ecn_assumptions(a.inst, float(d.bars["mid_close"].median()), med)
+        if a.ecn_spread is not None:
+            spread_t = a.ecn_spread
+        if a.ecn_comm is not None:
+            comm = a.ecn_comm
+        factor = spread_t / med
+        cfg = dataclasses.replace(cfg, k_commission=comm)
     legs = {}
     if a.dir == "real":
         for leg in BI.CROSS_PROXY.get(a.inst, ()):
@@ -106,8 +127,12 @@ def run(a) -> None:
                 out["other"] += 1
         else:
             out["other"] += 1
-    json.dump(dict(inst=a.inst, start=a.start, end=a.end, venue=a.venue, dir=a.dir, factor=round(factor, 4),
-                   k_commission=cfg.k_commission, counts=dict(out)), open(a.out, "w"))
+    json.dump(dict(inst=a.inst, tf=d.tf_s, start=a.start, end=a.end, venue=a.venue, dir=a.dir, factor=round(factor, 4),
+                   k_commission=cfg.k_commission, counts=dict(out),
+                   trades=[dict(t=str(t.entry_time)[:16], dir=t.direction, r=round(float(t.realised_r), 3), exit=t.exit_reason) for t in c.trades]),
+              open(a.out, "w"))
+    for t in c.trades:
+        print("TRADE", str(t.entry_time)[:16], t.direction, "R", round(float(t.realised_r), 2), t.exit_reason)
     print(json.dumps(dict(out)))
 
 
@@ -116,18 +141,19 @@ def report(files: list[str]) -> None:
     meta = {}
     for f in files:
         j = json.load(open(f))
-        key = (j["inst"], j["venue"])
+        key = (j["inst"], j.get("tf", "M5"), j["venue"])
         meta[key] = (j["start"], j["end"], j["factor"], j["k_commission"])
         agg.setdefault(key, collections.Counter()).update(j["counts"])
-    print("Gate funnel (setups, directions summed; forced-bias diagnostic population)")
+    print("Gate funnel (setups, directions summed; forced-bias diagnostic population; sensitivity, config defaults unchanged)")
+    print(ECN_NOTE)
     hdr = ["sweeps", "confirmed", "g7_no_valid_array", "g8_rr_insufficient", "g9_stop_too_wide",
            "g10_cost_gate_never_passed", "score_below_floor", "order_placed", "other", "open_at_end"]
-    print(f"{'inst':8}{'venue':7}" + "".join(f"{h[:14]:>15}" for h in hdr) + f"{'reach G10':>11}{'pass G10':>10}{'pass %':>8}")
+    print(f"{'inst':8}{'tf':4}{'venue':7}" + "".join(f"{h[:14]:>15}" for h in hdr) + f"{'reach G10':>11}{'pass G10':>10}{'pass %':>8}")
     for key, c in sorted(agg.items()):
         passed = c["order_placed"] + c["score_below_floor"]
         reach = passed + c["g10_cost_gate_never_passed"]
         pct = 100 * passed / reach if reach else float("nan")
-        print(f"{key[0]:8}{key[1]:7}" + "".join(f"{c[h]:>15}" for h in hdr) + f"{reach:>11}{passed:>10}{pct:>7.1f}%")
+        print(f"{key[0]:8}{key[1]:4}{key[2]:7}" + "".join(f"{c[h]:>15}" for h in hdr) + f"{reach:>11}{passed:>10}{pct:>7.1f}%")
     for key, m in meta.items():
         print(key, "window", m[0], "->", m[1], "spread scale", m[2], "k_commission", m[3])
 
@@ -139,8 +165,9 @@ if __name__ == "__main__":
     r.add_argument("inst"); r.add_argument("start"); r.add_argument("end")
     r.add_argument("venue", choices=["oanda", "ecn"]); r.add_argument("dir", choices=["long", "short", "real"])
     r.add_argument("out")
-    r.add_argument("--ecn-spread", type=float, default=0.010)     # ASSUMPTION: 1.0 pip on GBPJPY
-    r.add_argument("--ecn-comm", type=float, default=0.0105)      # ASSUMPTION: ~$7/lot round turn at USDJPY ~150
+    r.add_argument("--ecn-spread", type=float, default=None)     # override; default = ecn_assumptions()
+    r.add_argument("--ecn-comm", type=float, default=None)
+    r.add_argument("--tf", default=None, choices=[None, "M5", "M15", "H1"])      # sensitivity override of TF_s
     g = sub.add_parser("report")
     g.add_argument("files", nargs="+")
     a = p.parse_args()

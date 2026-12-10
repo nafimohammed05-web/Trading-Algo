@@ -249,7 +249,7 @@ class Cascade:
         self.idx = data.bars.index
         self.per_day = 24 * 60 // self.bar_min
         # TF_c swing pools: knowable once the confirming TF_c bar has closed
-        tfc = {"M5": "M15", "M15": "H1"}[data.tf_s]
+        tfc = {"M5": "M15", "M15": "H1", "H1": "H4"}[data.tf_s]
         self.tfc_min = TF_MIN[tfc]
         sw = P.swings(data.barc, self.cfg.swing_fractal_k)
         c_close = (data.barc.index + pd.Timedelta(minutes=self.tfc_min)).asi8

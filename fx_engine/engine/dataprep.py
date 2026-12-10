@@ -17,7 +17,7 @@ from .cascade import DxyData, InstrumentData, TF_MIN
 from .session import SessionClock
 
 TF_S = {"EURUSD": "M5", "GBPUSD": "M5", "GBPJPY": "M5"}   # GBPJPY M5 by owner (trades M5)          # §4.2: M5 for EURUSD/GBPUSD, M15 otherwise
-TF_C = {"M5": "M15", "M15": "H1"}
+TF_C = {"M5": "M15", "M15": "H1", "H1": "H4"}   # H1 only as a sensitivity override (tf_s=)
 QUOTE_VIA_USD = {"USDJPY": ("USDJPY", True), "USDCHF": ("USDCHF", True), "USDCAD": ("USDCAD", True)}
 
 
@@ -70,11 +70,12 @@ def event_series(m1: pd.DataFrame, snorm_table: pd.DataFrame, evts: list[EV.Even
 
 
 def build_instrument_data(store, inst: str, start: str, end: str, events: list[EV.Event] | None = None,
-                          cfg: EngineConfig | None = None) -> InstrumentData:
+                          cfg: EngineConfig | None = None, tf_s: str | None = None) -> InstrumentData:
+    """``tf_s`` overrides the default signal timeframe (sensitivity runs only; the defaults in TF_S are unchanged)."""
     cfg = cfg or EngineConfig()
     store = Path(store)
     t0, t1 = pd.Timestamp(start, tz="UTC"), pd.Timestamp(end, tz="UTC")
-    tfs = TF_S.get(inst, "M15")
+    tfs = tf_s or TF_S.get(inst, "M15")
     tfc = TF_C[tfs]
     lead = pd.Timedelta(days=21)
     bars = _bars(store, inst, tfs, t0 - lead, t1)

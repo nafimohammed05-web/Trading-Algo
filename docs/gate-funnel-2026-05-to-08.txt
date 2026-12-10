@@ -1,0 +1,47 @@
+Gate funnel (setups, directions summed; forced-bias diagnostic population; sensitivity, config defaults unchanged)
+ECN assumptions (NOT confirmed, replace when a broker is chosen): GBPJPY spread 1.0 pip (0.010 yen) + commission 0.0105 yen round turn; every other instrument spread = 0.30 x OANDA median quote, commission = $7 per 100k units round turn converted to quote-currency price units (XAUUSD $7 per 100 oz = 0.07).
+inst    tf  venue           sweeps      confirmed g7_no_valid_ar g8_rr_insuffic g9_stop_too_wi g10_cost_gate_ score_below_fl   order_placed          other    open_at_end  reach G10  pass G10  pass %
+AUDUSD  M15 ecn                 71             16              1              3              1              9              0              0              2              0          9         0    0.0%
+AUDUSD  M15 oanda               72             16              1              5              1              7              0              0              2              0          7         0    0.0%
+EURUSD  M5  ecn                219             40              0             12              3             22              0              0              3              0         22         0    0.0%
+EURUSD  M5  oanda              219             40              0             16              3             18              0              0              3              0         18         0    0.0%
+GBPJPY  H1  ecn                 48             10              0              0              3              0              2              0              5              0          2         2  100.0%
+GBPJPY  H1  oanda               48             10              0              0              4              0              1              0              5              0          1         1  100.0%
+GBPJPY  M15 ecn                 73             20              0              2              3             11              0              0              4              0         11         0    0.0%
+GBPJPY  M15 oanda               74             20              0              6              3              8              0              0              3              0          8         0    0.0%
+GBPJPY  M5  ecn                227             55              1             12              2             37              0              1              2              0         38         1    2.6%
+GBPJPY  M5  oanda              232             56              1             28              2             23              0              0              2              0         23         0    0.0%
+GBPUSD  M5  ecn                231             48              1             13              1             30              0              0              3              0         30         0    0.0%
+GBPUSD  M5  oanda              234             48              1             20              1             23              0              0              3              0         23         0    0.0%
+NZDUSD  M15 ecn                 73             11              0              1              0              8              0              0              2              0          8         0    0.0%
+NZDUSD  M15 oanda               73             11              0              2              0              8              0              0              1              0          8         0    0.0%
+USDCAD  M15 ecn                 84             16              0              4              0              9              0              0              3              0          9         0    0.0%
+USDCAD  M15 oanda               84             16              0              7              0              8              0              0              1              0          8         0    0.0%
+USDCHF  M15 ecn                 77              6              0              1              1              2              0              0              2              0          2         0    0.0%
+USDCHF  M15 oanda               78              6              0              2              1              1              0              0              2              0          1         0    0.0%
+USDJPY  M15 ecn                 68             10              0              1              2              4              1              0              2              0          5         1   20.0%
+USDJPY  M15 oanda               68             10              0              1              2              4              1              0              2              0          5         1   20.0%
+XAUUSD  M15 ecn                 22              9              0              0              0              0              2              6              1              0          8         8  100.0%
+XAUUSD  M15 oanda               22              8              0              0              0              0              3              4              1              0          7         7  100.0%
+('AUDUSD', 'M15', 'ecn') window 2026-05-01 -> 2026-08-01 spread scale 0.3 k_commission 7e-05
+('AUDUSD', 'M15', 'oanda') window 2026-05-01 -> 2026-08-01 spread scale 1.0 k_commission 0.0
+('EURUSD', 'M5', 'ecn') window 2026-05-01 -> 2026-08-01 spread scale 0.3 k_commission 7e-05
+('EURUSD', 'M5', 'oanda') window 2026-05-01 -> 2026-08-01 spread scale 1.0 k_commission 0.0
+('GBPUSD', 'M5', 'ecn') window 2026-05-01 -> 2026-08-01 spread scale 0.3 k_commission 7e-05
+('GBPUSD', 'M5', 'oanda') window 2026-05-01 -> 2026-08-01 spread scale 1.0 k_commission 0.0
+('NZDUSD', 'M15', 'ecn') window 2026-05-01 -> 2026-08-01 spread scale 0.3 k_commission 7e-05
+('NZDUSD', 'M15', 'oanda') window 2026-05-01 -> 2026-08-01 spread scale 1.0 k_commission 0.0
+('USDCAD', 'M15', 'ecn') window 2026-05-01 -> 2026-08-01 spread scale 0.3 k_commission 9.736475000000001e-05
+('USDCAD', 'M15', 'oanda') window 2026-05-01 -> 2026-08-01 spread scale 1.0 k_commission 0.0
+('USDCHF', 'M15', 'ecn') window 2026-05-01 -> 2026-08-01 spread scale 0.3 k_commission 5.545084999999999e-05
+('USDCHF', 'M15', 'oanda') window 2026-05-01 -> 2026-08-01 spread scale 1.0 k_commission 0.0
+('USDJPY', 'M15', 'ecn') window 2026-05-01 -> 2026-08-01 spread scale 0.3 k_commission 0.0111996675
+('USDJPY', 'M15', 'oanda') window 2026-05-01 -> 2026-08-01 spread scale 1.0 k_commission 0.0
+('XAUUSD', 'M15', 'ecn') window 2026-05-01 -> 2026-08-01 spread scale 0.3 k_commission 0.07
+('XAUUSD', 'M15', 'oanda') window 2026-05-01 -> 2026-08-01 spread scale 1.0 k_commission 0.0
+('GBPJPY', 'M15', 'ecn') window 2026-05-01 -> 2026-08-01 spread scale 0.2941 k_commission 0.0105
+('GBPJPY', 'M15', 'oanda') window 2026-05-01 -> 2026-08-01 spread scale 1.0 k_commission 0.0
+('GBPJPY', 'H1', 'ecn') window 2026-05-01 -> 2026-08-01 spread scale 0.2941 k_commission 0.0105
+('GBPJPY', 'H1', 'oanda') window 2026-05-01 -> 2026-08-01 spread scale 1.0 k_commission 0.0
+('GBPJPY', 'M5', 'ecn') window 2026-05-01 -> 2026-08-01 spread scale 0.2941 k_commission 0.0105
+('GBPJPY', 'M5', 'oanda') window 2026-05-01 -> 2026-08-01 spread scale 1.0 k_commission 0.0
