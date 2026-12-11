@@ -230,6 +230,9 @@ class Cascade:
         self.kill_switch = kill_switch
         self.events: list[dict] = []
         self.transitions: list[dict] = []
+        self.setup_log: list[dict] = []      # one record per sweep (V1 replay / audit); no effect on decisions
+        self.cost_samples: list[dict] = []   # every G10 evaluation (R, spread, s_norm) for the sensitivity surface
+        self._cur: dict | None = None
         self.state = "DORMANT"
         self.sess: Sess | None = None
         self.sweep: S.Sweep | None = None
@@ -261,10 +264,19 @@ class Cascade:
         self.c_close_i8 = c_close
 
     # ---------------------------------------------------------------- helpers
+    def _ny(self, t) -> str:
+        return pd.Timestamp(t).tz_convert("America/New_York").strftime("%Y-%m-%d %H:%M")
+
+    def _bar_close_ny(self, pos: int) -> str:
+        return self._ny(self.idx[pos] + pd.Timedelta(minutes=self.bar_min))
+
     def _log_state(self, new: str, trigger: str, t) -> None:
         if self.state == "HALTED" and new != "HALTED":
             return            # a circuit breaker holds until the session/week rolls (new session resets directly)
         if new != self.state:
+            if self._cur is not None and self.state in ("SWEPT", "CONFIRMED") and new not in ("SWEPT", "CONFIRMED"):
+                self._cur.update(final_state=new, final_trigger=trigger, final_time=self._ny(t))
+                self._cur = None
             self.transitions.append(dict(inst=self.d.inst, bar_time=str(t), from_state=self.state, to_state=new,
                                          trigger=trigger, config_hash=self.hash))
             if self.eng is not None:
@@ -783,6 +795,13 @@ class Cascade:
             self.sweep = found
             self.dsp = None
             self._log_state("SWEPT", f"sweep_tier_{found.tier}", t_close)
+            if self._cur is not None:
+                self._cur.update(final_state="SWEPT", final_trigger="replaced_by_later_sweep", final_time=self._ny(t_close))
+            self._cur = dict(inst=self.d.inst, tf=self.d.tf_s, session=str(self.sess.date.date()), direction=found.direction,
+                             pool_tier=found.tier, pool_label=found.pool.label, pool_price=float(found.pool.price),
+                             sweep_bar_close_ny=self._bar_close_ny(found.pos), sweep_extreme=float(found.extreme),
+                             seen_ny=self._ny(t_close), displacement=None, arrays=None, selected=None, final_state=None)
+            self.setup_log.append(self._cur)
 
     # ---------------------------------------------------------------- stage 4
     def _stage4(self, i: int, t_close, phase) -> None:
@@ -821,6 +840,11 @@ class Cascade:
         self.env = S.classify_environment(e_d, k, p_, self._dxy_alignment(dsp, w0, sw.direction), cfg)
         self.e_d = e_d
         self.k, self.p = k, p_
+        if self._cur is not None:
+            self._cur["displacement"] = dict(kind=dsp.d1, detect_bar_close_ny=self._bar_close_ny(dsp.detect_pos + w0),
+                                             leg_start_ny=self._ny(self.idx[w0 + dsp.a]), leg_end_ny=self._ny(self.idx[w0 + dsp.b]),
+                                             sweep_extreme=float(dsp.sweep_extreme), terminal_extreme=float(dsp.terminal_extreme),
+                                             eq_d=float(S.eq_d(dsp)), n_gaps=len(dsp.gaps))
         self._log_state("CONFIRMED", "displacement_" + dsp.d1, t_close)
 
     def _dxy_alignment(self, dsp, w0: int, direction: str) -> int:
@@ -909,6 +933,11 @@ class Cascade:
         arrays = S.candidate_arrays(loc, atr, self.dsp, swl, cfg)
         atr_h1 = float(d.atrh1_at[i])
         sel, why, skipped = S.select_entry(arrays, self.dsp, atr_h1, cfg) if np.isfinite(atr_h1) else (None, "no_h1_atr", [])
+        if self._cur is not None and self._cur.get("arrays") is None:
+            self._cur["arrays"] = [dict(rank=x.rank, entry=float(x.entry), stop=float(x.stop), far_edge=float(x.far_edge)) for x in arrays]
+            self._cur["g7_skipped"] = [dict(rank=rk, reason=rs) for rk, rs in skipped]
+            self._cur["selected"] = None if sel is None else dict(rank=sel.rank, entry=float(sel.entry), stop=float(sel.stop), far_edge=float(sel.far_edge))
+            self._cur["select_note"] = str(why)
         for rank, r in skipped:
             self._reject("G7", t_close, f"{rank}_{r}", dedupe=False)
         if sel is None:
@@ -926,6 +955,8 @@ class Cascade:
         e_lit, s_lit = S.order_prices(direction, sel.entry, sel.stop, sp)
         dol_lit = dol.level - sp / 2 if direction == "long" else dol.level + sp / 2      # target: bid for longs, ask for shorts
         R = abs(e_lit - s_lit)
+        self.cost_samples.append(dict(bar_time=str(t_close), inst=inst, rank=sel.rank, R=float(R), spread=float(sp), s_norm=float(sn),
+                                      entry=float(sel.entry), stop=float(sel.stop)))
         reward = (dol_lit - e_lit) if direction == "long" else (e_lit - dol_lit)
         rr = reward / R if R > 0 else 0.0
         if rr < cfg.min_rr:
