@@ -47,16 +47,16 @@ Python target: **3.12** (CI also exercises 3.11; `requires-python >= 3.11`).
 |-----------|--------------------------|--------|
 | M0 | Skeleton, typed config from §14, G-parameter assertions, logging, CI, secrets handling | ✅ Done — 44/44 tests pass |
 | M1 | Data layer — downloaders, raw store, QC report, resampling, spread series, s_norm, DXY source/synthetic index, dataset manifest | ✅ Done with ONE documented deviation (2026-11-20): 5y OANDA M1 bid/ask for 8 instruments + USDSEK in `data/store/`, QC clean, manifest written. The DXY reference check was passed against an independent Fed H.10 stand-in, NOT the real ICE DXY; **the real-DXY check (corr ≥ 0.99 vs a real DXY copy) is OWED before M5** (manifest field `dxy.real_dxy_check_owed`) |
-| M2 | Primitives (§4.3) and time services: session clock, calendar integration, calm test, DST tests, 20 hand-labelled setups | |
-| M3 | Bias (§6) and cascade (§8–§11) in the state machine, incl. G10, deferred placement, rejection log | |
-| M4 | Backtester and cost model: simulated adapter, bid/ask fills, §15.4 reports, spread-sensitivity surface, null-model benchmark | |
+| M2 | Primitives (§4.3) and time services: session clock, calendar integration, calm test, DST tests, 20 hand-labelled setups | ✅ Built; exit item OWED: the owner's 20 labels (`data/reference/setups/labels_v1.csv`, format in `docs/labelling-format.md`) |
+| M3 | Bias (§6) and cascade (§8–§11) in the state machine, incl. G10, deferred placement, rejection log | 🟡 Built; exit = V1 (reproduce all labelled setups exactly, deterministic): harness `scripts/v1_check.py` ready, blocked on labels. Open: E4 breaker, OB/breaker builders, pyramiding, SD-projection runner |
+| M4 | Backtester and cost model: simulated adapter, bid/ask fills, §15.4 reports, spread-sensitivity surface, null-model benchmark | 🟡 Package built and plumbing-tested (`fx_engine/backtest/`, 352 tests pass); exit = V1 no-mid-fill test + null model + sensitivity surface PRODUCED on real data: not yet run (no full-history P&L until the arm decision is signed). 5y counts-only funnel running |
 | M5 | Calibration and validation V2–V4 with pre-registered arms (§15.6) | |
 | M6 | Paper execution — OANDA fxTrade Practice adapter, reconciliation, heartbeat/watchdog, kill switch | |
 | M7 | Live gating — governance review, scholarly guidance, V6 at 10% of permitted notional | |
 
 Each milestone has an exit criterion that must be met before the next begins.
 
-**Current work: M2 (primitives, session clock). Owed from M1: real-DXY reference check before M5.**
+**Current work: five-year counts-only funnel -> arm feasibility note -> draft v2.1 amendment. Real-DXY check: DONE as owner interpretation (weekly), issue #1 closed.**
 
 ---
 
@@ -466,3 +466,20 @@ Spec: `claude/decision-engine-methodology-v2.md` (project docs; not stored in th
 - Built: `fx_engine/backtest/` (costmodel V1 no-mid-fill check, reports, sensitivity surface, null model, v1_replay), `Cascade.setup_log` / `cost_samples` audit hooks (no decision effect), `scripts/v1_check.py`, `scripts/m4_plumbing.py`, label format `docs/labelling-format.md` + `docs/labels_v1_template.csv`. Plumbing only: no full-history P&L run.
 - Spec 15 text (V3 minimum sample, arms A1/A2, 15.4 field list) is NOT in the repo; reports use a generic field set until pasted.
 - `gate_funnel.py` records COUNTS ONLY (no R/P&L); 5-year real-bias funnel results in `docs/` when finished.
+
+## Decisions in force (2026-12-11, end of day)
+- Venue: OANDA retail PRIMARY; ECN is a sensitivity column only. G10 and ALL [G] bounds untouched; defaults (incl. bias_threshold 3) untouched.
+- DXY: weekly-return check (0.9945) accepted by owner as an interpretation; issue #1 closed; re-test if a Bloomberg export arrives.
+- Spec 15 numbers (owner-supplied): V1 = reproduce all 20 labelled setups + no reviewer-rejected setup + look-ahead/determinism/cost-model(no mid fills)/kill-switch drills. V2 (years 1-3, calibration only) >= 200 trades. V3 (years 4-5, never examined) >= 150 trades, expectancy > +0.15R, PF > 1.25, max DD < 12R, expectancy > 0 at 1.5x spread; report break-even spread multiple at 0.5/1.0/1.5/2.0x. 15.2: any undocumented tuning run invalidates OOS. Need ~67/yr (V2) and 75/yr (V3), pooled across the universe.
+- Universe/timeframe choices come from YEARS 1-3 COUNTS ONLY (years 4-5 split at 2024-12-15; report y4-5 as totals only). No expectancy/P&L on candidate arms. "V3: cannot be satisfied, insufficient trades" is a valid M5 verdict. If every arm falls short, the amendment may only raise trade count (wider pooled universe, more instruments), NEVER loosen G10.
+- The v2.1 amendment is DRAFT-ONLY until the owner signs it.
+- Owner's journal clock runs about 1 hour ahead of NY (fits 4/4 trades at journal-1h); chart timezone still to be confirmed by the owner. Do not hardcode the offset.
+- Never ask for the OANDA token; owner puts it in `.env`.
+
+## Next session (start here)
+1. Check whether the funnel is still running: `Get-CimInstance Win32_Process | ? CommandLine -like '*gate_funnel*'`. If none and `ls ../fun5y/*.json | wc -l` < 28: `bash scripts/funnel5y_resume.sh ../fun5y 3` (skips finished JSONs; a job interrupted mid-run restarts from month 1, `.partial` files are salvage only). If running, wait. The script writes `docs/gate-funnel-5y-real-bias.txt` when all 28 exist; otherwise run `python scripts/gate_funnel.py report ../fun5y/*.json > docs/gate-funnel-5y-real-bias.txt`.
+2. Read the report (years 1-3 table, y4-5 totals, ARM PROJECTION block). State per arm the shortfall vs 67/yr and 75/yr. Decide from years 1-3 only.
+3. Write `docs/post-hoc-arm-options.md` (labelled POST-HOC) + draft v2.1 amendment defining a new primary arm (instruments, TF_s, venue, cost params, [G] unchanged, sign-off line). Draft only.
+4. Open build work not blocked by the owner: E4 breaker, OB/breaker builders, pyramiding, SD-projection runner; V1 replay on labels once supplied.
+5. Owner-owed: 20 labels, spot-check Tier-1 events (`data/events/SOURCES.md`), chart timezone, Bloomberg DXY export (optional), OANDA practice account + token in `.env`.
+- Scratch outside the repo (`C:\Users\nafim\work\*.py`, `fun*/`, `cal/`): diagnostics and raw downloads; nothing needed to rebuild the repo. Keep `cal/` (downloaded calendar pages backing `data/events/SOURCES.md`) and `events_2024_manual_backup.csv`.
