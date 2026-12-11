@@ -14,6 +14,7 @@ Forced bias is DIAGNOSTIC ONLY (it bypasses G2); every other gate runs as config
 from __future__ import annotations
 
 import argparse
+import time
 import collections
 import dataclasses
 import json
@@ -91,78 +92,157 @@ def run(a) -> None:
         c._stage1_real = s1
     nsess = [0]
     ons = c._new_session
+    last_month = [None]
+    t_wall = time.time()
+    split = pd.Timestamp(a.split, tz="UTC")
 
-    def _ns(*a_, **k_):
+    def _ns(sd, t, *a_, **k_):
         nsess[0] += 1
-        return ons(*a_, **k_)
+        ym = (pd.Timestamp(sd).year, pd.Timestamp(sd).month)
+        if ym != last_month[0]:
+            if last_month[0] is not None and ym[1] in (1, 7):
+                _write(partial=True)
+            print(f"[{a.inst} {d.tf_s} {a.venue}] {ym[0]}-{ym[1]:02d} sessions={nsess[0]} "
+                  f"trades={len(c.trades)} elapsed={time.time() - t_wall:.0f}s", flush=True)
+            last_month[0] = ym
+        return ons(sd, t, *a_, **k_)
     c._new_session = _ns
-    c.run(start=a.start, end=a.end)
 
-    rows = pd.DataFrame(c.rej.rows)
-    if len(rows):
-        rows["t"] = pd.to_datetime(rows["bar_time"], utc=True, format="mixed")
-    tr = pd.DataFrame(c.transitions)
-    tr["t"] = pd.to_datetime(tr["bar_time"], utc=True, format="mixed")
-    out = collections.Counter()
-    out["sweeps"] = int((tr["to_state"] == "SWEPT").sum())
-    conf = tr.index[tr["to_state"] == "CONFIRMED"].tolist()
-    out["confirmed"] = len(conf)
-    out["sessions"] = nsess[0]
-    out["armed_sessions"] = int((tr["trigger"] == "frozen_bias_ok").sum())
-    out["filled"] = len(c.trades)
-    for k in conf:
-        t0 = tr.loc[k, "t"]
-        nxt = tr.iloc[k + 1:]
-        nxt = nxt[nxt["from_state"] == "CONFIRMED"]
-        if nxt.empty:
-            out["open_at_end"] += 1
-            continue
-        x = nxt.iloc[0]
-        r = rows[(rows["t"] >= t0) & (rows["t"] <= x["t"])] if len(rows) else rows
-        reasons = set(r["reason"]) if len(r) else set()
-        if x["to_state"] == "PENDING":
-            out["order_placed"] += 1
-        elif x["trigger"] == "rr_insufficient":
-            out["g8_rr_insufficient"] += 1
-        elif x["trigger"] == "stop_too_wide":
-            out["g9_stop_too_wide"] += 1
-        elif x["trigger"] == "score_below_floor":
-            out["score_below_floor"] += 1
-        elif x["trigger"] == "confirmed_lifetime_elapsed":
-            if "cost_gate_deferred" in reasons:
-                out["g10_cost_gate_never_passed"] += 1
-            elif any("g7_chasing" in z for z in reasons):
-                out["g7_no_valid_array"] += 1
+    def _summ():
+        rows = pd.DataFrame(c.rej.rows)
+        if len(rows):
+            rows["t"] = pd.to_datetime(rows["bar_time"], utc=True, format="mixed")
+        tr = pd.DataFrame(c.transitions)
+        if not len(tr):
+            return {}, {}
+        tr["t"] = pd.to_datetime(tr["bar_time"], utc=True, format="mixed")
+        per = {"y13": collections.Counter(), "y45": collections.Counter()}
+        for k_, g_ in (("sessions", None),):
+            pass
+        conf = tr.index[tr["to_state"] == "CONFIRMED"].tolist()
+        for i in tr.index[tr["to_state"] == "SWEPT"]:
+            per["y13" if tr.loc[i, "t"] < split else "y45"]["sweeps"] += 1
+        for i in tr.index[tr["trigger"] == "frozen_bias_ok"]:
+            per["y13" if tr.loc[i, "t"] < split else "y45"]["armed_sessions"] += 1
+        for k in conf:
+            t0 = tr.loc[k, "t"]
+            o = per["y13" if t0 < split else "y45"]
+            o["confirmed"] += 1
+            nxt = tr.iloc[k + 1:]
+            nxt = nxt[nxt["from_state"] == "CONFIRMED"]
+            if nxt.empty:
+                o["open_at_end"] += 1
+                continue
+            x = nxt.iloc[0]
+            r = rows[(rows["t"] >= t0) & (rows["t"] <= x["t"])] if len(rows) else rows
+            reasons = set(r["reason"]) if len(r) else set()
+            if x["to_state"] == "PENDING":
+                o["order_placed"] += 1
+            elif x["trigger"] == "rr_insufficient":
+                o["g8_rr_insufficient"] += 1
+            elif x["trigger"] == "stop_too_wide":
+                o["g9_stop_too_wide"] += 1
+            elif x["trigger"] == "score_below_floor":
+                o["score_below_floor"] += 1
+            elif x["trigger"] == "confirmed_lifetime_elapsed":
+                if "cost_gate_deferred" in reasons:
+                    o["g10_cost_gate_never_passed"] += 1
+                elif any("g7_chasing" in z for z in reasons):
+                    o["g7_no_valid_array"] += 1
+                else:
+                    o["other"] += 1
             else:
-                out["other"] += 1
-        else:
-            out["other"] += 1
-    json.dump(dict(inst=a.inst, tf=d.tf_s, start=a.start, end=a.end, venue=a.venue, dir=a.dir, factor=round(factor, 4),
-                   k_commission=cfg.k_commission, counts=dict(out),
-                   filled=len(c.trades), sessions=nsess[0]),
-              open(a.out, "w"))
+                o["other"] += 1
+        for t_ in c.trades:
+            tt = pd.Timestamp(t_.entry_time)
+            tt = tt.tz_convert("UTC") if tt.tzinfo else tt.tz_localize("UTC")
+            per["y13" if tt < split else "y45"]["filled"] += 1
+        return {k: dict(v) for k, v in per.items()}, {}
+
+    def _write(partial=False):
+        per, _ = _summ()
+        tot = collections.Counter()
+        for v in per.values():
+            tot.update(v)
+        tot["sessions"] = nsess[0]
+        json.dump(dict(inst=a.inst, tf=d.tf_s, start=a.start, end=a.end, venue=a.venue, dir=a.dir,
+                       factor=round(factor, 4), k_commission=cfg.k_commission, split=a.split,
+                       partial=partial, counts=dict(tot), by_period=per,
+                       filled=len(c.trades), sessions=nsess[0]),
+                  open(a.out + (".partial" if partial else ""), "w"))
+    c.run(start=a.start, end=a.end)
+    _write(partial=False)
     # COUNTS ONLY: no P&L / R is recorded or printed (pre-registration hygiene, spec 15.6)
-    print(json.dumps(dict(out)))
+    print("done", a.inst, d.tf_s, a.venue, "filled", len(c.trades), flush=True)
+
+
+ARMS = {
+    "A1 (as written: M5 EURUSD/GBPUSD/GBPJPY, M15 others)": [
+        ("EURUSD", "M5"), ("GBPUSD", "M5"), ("GBPJPY", "M5"), ("USDJPY", "M15"), ("USDCHF", "M15"),
+        ("AUDUSD", "M15"), ("USDCAD", "M15"), ("NZDUSD", "M15"), ("XAUUSD", "M15")],
+    "A2 (M15 for all)": [
+        ("EURUSD", "M15"), ("GBPUSD", "M15"), ("GBPJPY", "M15"), ("USDJPY", "M15"), ("USDCHF", "M15"),
+        ("AUDUSD", "M15"), ("USDCAD", "M15"), ("NZDUSD", "M15"), ("XAUUSD", "M15")],
+    "C1 (XAUUSD M15 only)": [("XAUUSD", "M15")],
+    "C2 (XAUUSD M15 + GBPJPY H1 + USDJPY H1)": [("XAUUSD", "M15"), ("GBPJPY", "H1"), ("USDJPY", "H1")],
+    "C3 (XAUUSD M15 + GBPJPY M15/H1 + USDJPY M15/H1)": [
+        ("XAUUSD", "M15"), ("GBPJPY", "M15"), ("GBPJPY", "H1"), ("USDJPY", "M15"), ("USDJPY", "H1")],
+}
+V2_MIN, V3_MIN, YEARS_13, YEARS_45 = 200, 150, 3.0, 2.0
 
 
 def report(files: list[str]) -> None:
     agg: dict = {}
     meta = {}
+    per13: dict = {}
+    per45: dict = {}
     for f in files:
         j = json.load(open(f))
         key = (j["inst"], j.get("tf", "M5"), j["venue"])
         meta[key] = (j["start"], j["end"], j["factor"], j["k_commission"])
         agg.setdefault(key, collections.Counter()).update(j["counts"])
-    print("Gate funnel (setups, directions summed; forced-bias diagnostic population; sensitivity, config defaults unchanged)")
+        bp = j.get("by_period")
+        if bp:
+            per13.setdefault(key, collections.Counter()).update(bp.get("y13", {}))
+            per45.setdefault(key, collections.Counter()).update(bp.get("y45", {}))
+    print("Gate funnel (REAL bias; counts only, no P&L; config defaults unchanged)")
     print(ECN_NOTE)
     hdr = ["sweeps", "confirmed", "g7_no_valid_array", "g8_rr_insufficient", "g9_stop_too_wide",
            "g10_cost_gate_never_passed", "score_below_floor", "order_placed", "other", "open_at_end"]
-    print(f"{'inst':8}{'tf':4}{'venue':7}" + "".join(f"{h[:14]:>15}" for h in hdr) + f"{'reach G10':>11}{'pass G10':>10}{'pass %':>8}")
-    for key, c in sorted(agg.items()):
-        passed = c["order_placed"] + c["score_below_floor"]
-        reach = passed + c["g10_cost_gate_never_passed"]
-        pct = 100 * passed / reach if reach else float("nan")
-        print(f"{key[0]:8}{key[1]:4}{key[2]:7}" + "".join(f"{c[h]:>15}" for h in hdr) + f"{reach:>11}{passed:>10}{pct:>7.1f}%")
+
+    def table(title, d):
+        print("\n" + title)
+        print(f"{'inst':8}{'tf':4}{'venue':7}" + "".join(f"{h[:14]:>15}" for h in hdr) + f"{'reach G10':>11}{'pass G10':>10}{'pass %':>8}{'filled':>8}")
+        for key, c in sorted(d.items()):
+            passed = c["order_placed"] + c["score_below_floor"]
+            reach = passed + c["g10_cost_gate_never_passed"]
+            pct = 100 * passed / reach if reach else float("nan")
+            print(f"{key[0]:8}{key[1]:4}{key[2]:7}" + "".join(f"{c[h]:>15}" for h in hdr) + f"{reach:>11}{passed:>10}{pct:>7.1f}%{c['filled']:>8}")
+
+    if per13:
+        table("YEARS 1-3 (calibration window; decisions are made from this table only)", per13)
+        print("\nYEARS 4-5 (held-out; totals only, no stage breakdown; not used for any decision)")
+        print(f"{'inst':8}{'tf':4}{'venue':7}{'order_placed':>14}{'filled':>8}")
+        for key, c in sorted(per45.items()):
+            print(f"{key[0]:8}{key[1]:4}{key[2]:7}{c['order_placed']:>14}{c['filled']:>8}")
+        print(f"\nV2 needs >= {V2_MIN} trades in years 1-3 ({V2_MIN / YEARS_13:.0f}/yr); V3 needs >= {V3_MIN} in years 4-5 ({V3_MIN / YEARS_45:.0f}/yr)."
+              " Arms pool instruments; fills are in the real-bias cascade (bias, cost gate, score, G8, G9 all applied).")
+        for venue in ("oanda", "ecn"):
+            print(f"\nARM PROJECTION, venue={venue} (years 1-3 fills/yr; years 4-5 total fills vs requirement)")
+            print(f"{'arm':58}{'y1-3 fills':>11}{'per yr':>8}{'x short of 67/yr':>18}{'y4-5 fills':>11}{'x short of 75/yr':>18}")
+            for name, members in ARMS.items():
+                ks = [(i, t, venue) for i, t in members]
+                if not all(k in per13 for k in ks):
+                    print(f"{name:58}  (incomplete: {[k[:2] for k in ks if k not in per13]})")
+                    continue
+                f13 = sum(per13[k]["filled"] for k in ks)
+                f45 = sum(per45[k]["filled"] for k in ks)
+                yr = f13 / YEARS_13
+                s13 = f"{(V2_MIN / YEARS_13) / yr:.1f}x" if yr else "inf"
+                s45 = f"{(V3_MIN / YEARS_45) / (f45 / YEARS_45):.1f}x" if f45 else "inf"
+                print(f"{name:58}{f13:>11}{yr:>8.1f}{s13:>18}{f45:>11}{s45:>18}")
+    else:
+        table("FUNNEL (single window)", agg)
     for key, m in meta.items():
         print(key, "window", m[0], "->", m[1], "spread scale", m[2], "k_commission", m[3])
 
@@ -174,6 +254,7 @@ if __name__ == "__main__":
     r.add_argument("inst"); r.add_argument("start"); r.add_argument("end")
     r.add_argument("venue", choices=["oanda", "ecn"]); r.add_argument("dir", choices=["long", "short", "real"])
     r.add_argument("out")
+    r.add_argument("--split", default="2024-12-15")   # years 1-3 | years 4-5 boundary (5y window from 2021-12-15)
     r.add_argument("--ecn-spread", type=float, default=None)     # override; default = ecn_assumptions()
     r.add_argument("--ecn-comm", type=float, default=None)
     r.add_argument("--tf", default=None, choices=[None, "M5", "M15", "H1"])      # sensitivity override of TF_s
