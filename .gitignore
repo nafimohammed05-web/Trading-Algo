@@ -29,3 +29,4 @@ logs/
 .idea/
 *.swp
 data/reference/
+data/store_build/

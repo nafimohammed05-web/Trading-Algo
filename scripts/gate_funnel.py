@@ -14,6 +14,7 @@ Forced bias is DIAGNOSTIC ONLY (it bypasses G2); every other gate runs as config
 from __future__ import annotations
 
 import argparse
+import os
 import time
 import collections
 import dataclasses
@@ -165,11 +166,15 @@ def run(a) -> None:
         for v in per.values():
             tot.update(v)
         tot["sessions"] = nsess[0]
-        json.dump(dict(inst=a.inst, tf=d.tf_s, start=a.start, end=a.end, venue=a.venue, dir=a.dir,
-                       factor=round(factor, 4), k_commission=cfg.k_commission, split=a.split,
-                       partial=partial, counts=dict(tot), by_period=per,
-                       filled=len(c.trades), sessions=nsess[0]),
-                  open(a.out + (".partial" if partial else ""), "w"))
+        dest = a.out + (".partial" if partial else "")
+        with open(dest + ".tmp", "w") as fh:          # atomic: a kill never leaves a half-written file
+            json.dump(dict(inst=a.inst, tf=d.tf_s, start=a.start, end=a.end, venue=a.venue, dir=a.dir,
+                           factor=round(factor, 4), k_commission=cfg.k_commission, split=a.split,
+                           partial=partial, counts=dict(tot), by_period=per,
+                           filled=len(c.trades), sessions=nsess[0]), fh)
+        os.replace(dest + ".tmp", dest)
+        if not partial and os.path.exists(a.out + ".partial"):
+            os.remove(a.out + ".partial")
     c.run(start=a.start, end=a.end)
     _write(partial=False)
     # COUNTS ONLY: no P&L / R is recorded or printed (pre-registration hygiene, spec 15.6)
