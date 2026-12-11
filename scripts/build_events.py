@@ -1,0 +1,56 @@
+"""Build data/events/tier1_events.csv (UTC) from the per-source decision-date files in data/events/dates/.
+
+Sources (see data/events/SOURCES.md): FOMC federalreserve.gov, NFP bls.gov/schedule, ECB ecb.europa.eu calendar (via archived
+snapshots for past years), BoE bankofengland.co.uk Summary-and-minutes pages, BoJ boj.or.jp MPM tables.
+Release clocks (local): NFP 08:30 New York; FOMC statement 14:00 New York (decision = day 2); ECB 13:45 Frankfurt before 2022-07-21,
+14:15 from 2022-07-21 (change dated between the 2022-06-09 and 2022-07-21 meetings from archived ECB pages); BoE 12:00 London
+(no source page states it; kept from the owner's original file); BoJ 03:00 UTC (APPROXIMATION: the release time varies).
+"""
+import csv
+import datetime as dt
+import sys
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+D = Path("data/events/dates")
+NY, BE, LO = ZoneInfo("America/New_York"), ZoneInfo("Europe/Berlin"), ZoneInfo("Europe/London")
+UTC = ZoneInfo("UTC")
+
+
+def load(name):
+    return [dt.date.fromisoformat(r["date"]) for r in csv.DictReader(open(D / name))]
+
+
+def at(d, hh, mm, tz):
+    return dt.datetime.combine(d, dt.time(hh, mm), tzinfo=tz).astimezone(UTC)
+
+
+rows = []
+for d in load("nfp.csv"):
+    rows.append((at(d, 8, 30, NY), "USD", "NFP"))
+for d in load("fomc.csv"):
+    rows.append((at(d, 14, 0, NY), "USD", "FOMC"))
+for d in load("ecb.csv"):
+    rows.append((at(d, 13, 45, BE) if d < dt.date(2022, 7, 21) else at(d, 14, 15, BE), "EUR", "ECB"))
+for d in load("boe.csv"):
+    rows.append((at(d, 12, 0, LO), "GBP", "BoE"))
+for d in load("boj.csv"):
+    rows.append((dt.datetime.combine(d, dt.time(3, 0), tzinfo=UTC), "JPY", "BoJ"))
+rows.sort()
+# weekday sanity per source
+chk = {"NFP": {4, 3, 1, 2}, "FOMC": {1, 2, 3}, "ECB": {3}, "BoE": {3}}
+bad = [(r[2], r[0].date()) for r in rows if r[2] in chk and r[0].astimezone(NY if r[2] in ("NFP", "FOMC") else UTC).weekday() not in chk[r[2]]]
+print("weekday anomalies:", bad)
+out = Path("data/events/tier1_events.csv")
+if "--write" in sys.argv:
+    with open(out, "w", newline="") as f:
+        f.write("ts_utc,currency,name\n")
+        for t, c, n in rows:
+            f.write(f"{t:%Y-%m-%d %H:%M},{c},{n}\n")
+    print("wrote", len(rows), "rows to", out)
+else:
+    old = {(l.split(",")[0], l.split(",")[2].strip()) for l in open(out).read().splitlines()[1:]}
+    new = {(f"{t:%Y-%m-%d %H:%M}", n) for t, c, n in rows}
+    o24 = {x for x in old if x[0].startswith("2024")}
+    n24 = {x for x in new if x[0].startswith("2024")}
+    print("2024 rows: existing", len(o24), "new", len(n24), "only in existing:", sorted(o24 - n24), "only in new:", sorted(n24 - o24))

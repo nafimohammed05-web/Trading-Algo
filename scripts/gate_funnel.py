@@ -89,6 +89,13 @@ def run(a) -> None:
             s.dxy_bias, s.killed = BI.USD_FLAT, False
             return True
         c._stage1_real = s1
+    nsess = [0]
+    ons = c._new_session
+
+    def _ns(*a_, **k_):
+        nsess[0] += 1
+        return ons(*a_, **k_)
+    c._new_session = _ns
     c.run(start=a.start, end=a.end)
 
     rows = pd.DataFrame(c.rej.rows)
@@ -100,6 +107,9 @@ def run(a) -> None:
     out["sweeps"] = int((tr["to_state"] == "SWEPT").sum())
     conf = tr.index[tr["to_state"] == "CONFIRMED"].tolist()
     out["confirmed"] = len(conf)
+    out["sessions"] = nsess[0]
+    out["armed_sessions"] = int((tr["trigger"] == "frozen_bias_ok").sum())
+    out["filled"] = len(c.trades)
     for k in conf:
         t0 = tr.loc[k, "t"]
         nxt = tr.iloc[k + 1:]
@@ -129,10 +139,9 @@ def run(a) -> None:
             out["other"] += 1
     json.dump(dict(inst=a.inst, tf=d.tf_s, start=a.start, end=a.end, venue=a.venue, dir=a.dir, factor=round(factor, 4),
                    k_commission=cfg.k_commission, counts=dict(out),
-                   trades=[dict(t=str(t.entry_time)[:16], dir=t.direction, r=round(float(t.realised_r), 3), exit=t.exit_reason) for t in c.trades]),
+                   filled=len(c.trades), sessions=nsess[0]),
               open(a.out, "w"))
-    for t in c.trades:
-        print("TRADE", str(t.entry_time)[:16], t.direction, "R", round(float(t.realised_r), 2), t.exit_reason)
+    # COUNTS ONLY: no P&L / R is recorded or printed (pre-registration hygiene, spec 15.6)
     print(json.dumps(dict(out)))
 
 
