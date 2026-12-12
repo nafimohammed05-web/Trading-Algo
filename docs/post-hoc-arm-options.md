@@ -10,7 +10,7 @@ V2 (years 1-3): >= 200 trades (~67/yr). V3 (years 4-5): >= 150 trades (~75/yr), 
 ## 2. Result, years 1-3, OANDA (decisions use this table only)
 Pooled over all 14 instrument/timeframe combinations: 249 confirmed setups; 109 reached the G10 cost gate; 7 passed G10; all 7 then died at the conviction-score floor; **orders placed 0, fills 0**. Per arm (A1 as written, A2 M15-for-all, and the three XAUUSD/GBPJPY/USDJPY candidate sets) the projected fills are **0 per year against 67 required: not reachable (shortfall is unbounded, not a finite factor)**. Years 4-5 totals are also 0 fills and 0 orders for every arm; they were not used for any decision.
 
-Binding stages (years 1-3, pooled): bias leaves few armed sessions (sweeps 1,0xx across all combos), G10 removes ~94% of setups that reach it (the 3-month study already showed stops of ~4-5 pips against a 1.5 pip spread), and the score floor removes the rest.
+Binding stages (years 1-3, pooled): bias leaves few armed sessions (1,462 sweeps across all combos in years 1-3), G10 removes ~94% of setups that reach it (the 3-month study already showed stops of ~4-5 pips against a 1.5 pip spread), and the score floor removes the rest.
 
 ## 3. Verdict
 Under spec v2.0 as written, with real bias, on OANDA retail quotes, **no arm can reach the V2 or V3 sample**. "V3: cannot be satisfied, insufficient trades" is a valid M5 verdict and is the current finding. Pooling more of the same instruments does not close a gap of this size: ~7 G10 passes in 3 years across 14 combinations would have to become ~200 fills (a ~30x or greater increase), and even those 7 produced no order.
