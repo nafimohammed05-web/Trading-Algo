@@ -1,0 +1,61 @@
+Share of sessions with |B|>=3 (directional), per year x instrument; (n sessions)
+year    2021  2022  2023  2024  2025  2026
+inst                                      
+AUDUSD  46.2  24.3  27.8  27.3  39.8  33.5
+EURUSD  23.1  34.7  35.9  34.6  36.3  33.0
+GBPJPY  30.8  33.6  32.8  23.8  37.8  26.0
+GBPUSD  30.8  34.4  32.8  36.2  31.3  35.8
+NZDUSD  30.8  26.2  35.4  30.7  29.7  34.4
+USDCAD  46.2  30.9  28.6  31.5  32.4  28.8
+USDCHF  61.5  30.5  35.5  31.9  33.6  29.3
+USDJPY  23.1  30.1  26.3  24.6  31.3  30.2
+XAUUSD  16.7  27.9  31.9  33.2  31.0  28.0
+
+All-instrument pooled per year: {'2021': 34.5, '2022': 30.3, '2023': 31.9, '2024': 30.4, '2025': 33.7, '2026': 31.0} n {'2021': 116, '2022': 2331, '2023': 2330, '2024': 2340, '2025': 2330, '2026': 1934}
+
+|B| distribution (pooled, all years): {0.0: 0.052, 1.0: 0.529, 2.0: 0.103, 3.0: 0.263, 4.0: 0.02, 5.0: 0.032, 6.0: 0.0}
+
+Directional AND passes G1/G2 (stage1_ok incl. dollar agree + DOL), % of sessions per year x inst
+year    2021  2022  2023  2024  2025  2026
+inst                                      
+AUDUSD  15.4   9.3   9.3  13.5  13.9   8.8
+EURUSD  23.1  22.0  22.8  21.2  24.7  19.5
+GBPJPY  30.8  33.6  32.8  23.8  37.8  26.0
+GBPUSD   7.7  15.8  17.4  15.4  16.2  17.2
+NZDUSD  15.4  10.8  12.7  10.7  12.4  15.8
+USDCAD   7.7  10.4  11.2  10.8  14.7  11.6
+USDCHF  15.4  11.2  16.6  13.1  17.0  13.5
+USDJPY   7.7  10.0  10.4   9.2  14.7  11.6
+XAUUSD   8.3   7.0   7.0   2.3   3.5   5.6
+
+Component zero-share % per year (pooled over instruments): B1..B5
+B1 {'2021': 9.5, '2022': 8.9, '2023': 9.2, '2024': 8.3, '2025': 10.0, '2026': 9.9} missing(None): 0
+B2 {'2021': 0.9, '2022': 3.5, '2023': 2.8, '2024': 2.0, '2025': 1.5, '2026': 1.6} missing(None): 0
+B3 {'2021': 14.7, '2022': 13.4, '2023': 12.4, '2024': 12.9, '2025': 12.4, '2026': 12.7} missing(None): 0
+B4 {'2021': 99.1, '2022': 96.4, '2023': 95.7, '2024': 95.9, '2025': 95.5, '2026': 95.7} missing(None): 0
+B5 {'2021': 0.0, '2022': 0.0, '2023': 0.0, '2024': 0.0, '2025': 0.0, '2026': 0.0} missing(None): 0
+
+B4 status counts: [(('ok',), 7250), (('gate1_corr',), 2552), (('legs_flat_or_mixed',), 1235), (('gate2_location',), 335), (('killed_rho_flip',), 9)]
+
+Dollar bias per year (non-cross instruments): share by state
+dxy_bias  USD_DOWN  USD_FLAT  USD_FLAT_INVALID  USD_UP
+year                                                  
+2021         0.233     0.689               0.0   0.078
+2022         0.208     0.640               0.0   0.151
+2023         0.209     0.633               0.0   0.158
+2024         0.150     0.642               0.0   0.208
+2025         0.147     0.641               0.0   0.212
+2026         0.233     0.642               0.0   0.126
+
+Sessions with empty/short history (parts missing): 0
+
+DXY coverage per instrument:
+AUDUSD {'dxy_first': '2021-11-01 00:00:00+00:00', 'dxy_last': '2026-10-30 00:00:00+00:00', 'dxy_synthetic_ok': True, 'bars_first': '2021-11-24 00:00:00+00:00', 'bars_last': '2026-10-30 00:00:00+00:00'}
+EURUSD {'dxy_first': '2021-11-01 00:00:00+00:00', 'dxy_last': '2026-10-30 00:00:00+00:00', 'dxy_synthetic_ok': True, 'bars_first': '2021-11-24 00:00:00+00:00', 'bars_last': '2026-10-30 00:00:00+00:00'}
+GBPJPY {'dxy_first': '2021-11-01 00:00:00+00:00', 'dxy_last': '2026-10-30 00:00:00+00:00', 'dxy_synthetic_ok': True, 'bars_first': '2021-11-24 00:00:00+00:00', 'bars_last': '2026-10-30 00:00:00+00:00'}
+GBPUSD {'dxy_first': '2021-11-01 00:00:00+00:00', 'dxy_last': '2026-10-30 00:00:00+00:00', 'dxy_synthetic_ok': True, 'bars_first': '2021-11-24 00:00:00+00:00', 'bars_last': '2026-10-30 00:00:00+00:00'}
+NZDUSD {'dxy_first': '2021-11-01 00:00:00+00:00', 'dxy_last': '2026-10-30 00:00:00+00:00', 'dxy_synthetic_ok': True, 'bars_first': '2021-11-24 00:00:00+00:00', 'bars_last': '2026-10-30 00:00:00+00:00'}
+USDCAD {'dxy_first': '2021-11-01 00:00:00+00:00', 'dxy_last': '2026-10-30 00:00:00+00:00', 'dxy_synthetic_ok': True, 'bars_first': '2021-11-24 00:00:00+00:00', 'bars_last': '2026-10-30 00:00:00+00:00'}
+USDCHF {'dxy_first': '2021-11-01 00:00:00+00:00', 'dxy_last': '2026-10-30 00:00:00+00:00', 'dxy_synthetic_ok': True, 'bars_first': '2021-11-24 00:00:00+00:00', 'bars_last': '2026-10-30 00:00:00+00:00'}
+USDJPY {'dxy_first': '2021-11-01 00:00:00+00:00', 'dxy_last': '2026-10-30 00:00:00+00:00', 'dxy_synthetic_ok': True, 'bars_first': '2021-11-24 00:00:00+00:00', 'bars_last': '2026-10-30 00:00:00+00:00'}
+XAUUSD {'dxy_first': '2021-11-01 00:00:00+00:00', 'dxy_last': '2026-10-30 00:00:00+00:00', 'dxy_synthetic_ok': True, 'bars_first': '2021-11-24 00:00:00+00:00', 'bars_last': '2026-10-30 00:00:00+00:00'}
