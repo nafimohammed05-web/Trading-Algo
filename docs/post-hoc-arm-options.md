@@ -12,6 +12,17 @@ Pooled over all 14 instrument/timeframe combinations: 249 confirmed setups; 109 
 
 Binding stages (years 1-3, pooled): bias leaves few armed sessions (1,462 sweeps across all combos in years 1-3), G10 removes ~94% of setups that reach it (the 3-month study already showed stops of ~4-5 pips against a 1.5 pip spread), and the score floor removes the rest.
 
+
+## 2b. Sanity check in progress (2026-12-12, INTERIM; no conclusion drawn)
+The zero-fill result above is NOT yet treated as a finding. Diagnostics only (counts, no P&L, no default or [G] changes):
+- **Regression passed.** The new five-year script, run on XAUUSD M15 OANDA, 1 May-1 Aug 2026 with forced long bias, reproduced the earlier 3-month numbers exactly: 22 sweeps, 8 confirmed, 4 orders placed, 3 score deaths, 7 G10 passes, 1 fill.
+- **Real vs forced bias, same window:** real bias gave 4 armed sessions of 66, 3 sweeps and 0 confirmed setups; forced bias gave 22 sweeps and 8 confirmed. The setup loss happens at the bias gate (G2), not at G10.
+- **Score floor was not the problem in the forced run (|B| = 4).** The 4 passes cleared the floor of 60 by 14-20 points. The 3 deaths had clear causes: two HRLR classifications (floor 80, environment -10) and one with no divergence plus the obstructed-path penalty (-12). A real |B| of 3 costs 2 bias points versus |B| = 4, so margin is not what blocks real-bias setups.
+- **Still running / not yet read:** score breakdown for the 5 combinations with G10 passes (years 1-3 only), per-year funnel, |B|>=3 share per year and instrument, B1-B5 default checks, DXY / event / s_norm coverage for 2025-26 (wiring facts only). Resume: `bash scripts/sanity_resume.sh`.
+
+## 4b. Additional option (POST-HOC, not selected): review the bias gate
+**E. Is the bias gate too strict by design, or just doing its job?** Possible structural causes to measure (not to tune): components cancelling (B1 mean-reversion vs B2/B5 trend), B3 tracking the Asian range (position inside the range at the 02:00 freeze), and |B| >= 3 being needed out of a typical range of 0-6. Any change to `bias_threshold` or to the B components follows the same rule as every other option: decided on **years 1-3 feasibility counts only**, never on P&L or expectancy, and signed off by the owner. Nothing has been or will be tuned before that.
+
 ## 3. Verdict
 Under spec v2.0 as written, with real bias, on OANDA retail quotes, **no arm can reach the V2 or V3 sample**. "V3: cannot be satisfied, insufficient trades" is a valid M5 verdict and is the current finding. Pooling more of the same instruments does not close a gap of this size: ~7 G10 passes in 3 years across 14 combinations would have to become ~200 fills (a ~30x or greater increase), and even those 7 produced no order.
 

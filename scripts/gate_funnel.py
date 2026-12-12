@@ -175,7 +175,24 @@ def run(a) -> None:
         os.replace(dest + ".tmp", dest)
         if not partial and os.path.exists(a.out + ".partial"):
             os.remove(a.out + ".partial")
+    score_log = []
+    if a.score_log:
+        from fx_engine.engine import scoring as SC
+        import fx_engine.engine.cascade as CAS
+        orig = CAS.SC.conviction_score
+
+        def logged(**kw):
+            res = orig(**kw)
+            cs = c.cost_samples[-1] if c.cost_samples else {}
+            score_log.append(dict(bar_time=cs.get("bar_time"), inst=a.inst, tf=d.tf_s, dir=a.dir,
+                                  **{k: (v if isinstance(v, (int, float, str, bool)) else str(v)) for k, v in kw.items() if k != "cfg"},
+                                  total=res.total, floor=res.floor, passes=bool(res.passes), factors=res.factors,
+                                  G=dict(sess_B=float(c.sess.bias.B) if c.sess and c.sess.bias else None)))
+            return res
+        CAS.SC.conviction_score = logged
     c.run(start=a.start, end=a.end)
+    if a.score_log:
+        json.dump(score_log, open(a.score_log, "w"))
     _write(partial=False)
     # COUNTS ONLY: no P&L / R is recorded or printed (pre-registration hygiene, spec 15.6)
     print("done", a.inst, d.tf_s, a.venue, "filled", len(c.trades), flush=True)
@@ -259,6 +276,7 @@ if __name__ == "__main__":
     r.add_argument("inst"); r.add_argument("start"); r.add_argument("end")
     r.add_argument("venue", choices=["oanda", "ecn"]); r.add_argument("dir", choices=["long", "short", "real"])
     r.add_argument("out")
+    r.add_argument("--score-log", default=None)      # diagnostic: dump every Stage-6 score evaluation (counts/factors only)
     r.add_argument("--split", default="2024-12-15")   # years 1-3 | years 4-5 boundary (5y window from 2021-12-15)
     r.add_argument("--ecn-spread", type=float, default=None)     # override; default = ecn_assumptions()
     r.add_argument("--ecn-comm", type=float, default=None)
