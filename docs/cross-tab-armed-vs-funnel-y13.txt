@@ -1,0 +1,16 @@
+YEARS 1-3 (2021-12-15..2024-12-14), OANDA, real bias; armed = frozen_bias_ok (directional, permitted, dollar agrees, DOL exists)
+inst   tf   sessions  |B|>=3  armed  armed%  sweeps confirmed reach G10 pass G10 score ok orders fills
+AUDUSD M15       780     208     84   10.8%      36         7         1        0        0      0     0
+EURUSD M15       780     274    169   21.7%      82        11         1        0        0      0     0
+EURUSD M5        780     274    173   22.2%     274        60        30        0        0      0     0
+GBPJPY H1        780     237    236   30.3%      78        10         0        0        0      0     0
+GBPJPY M15       780     237    237   30.4%     117        15         7        2        0      0     0
+GBPJPY M5        780     237    237   30.4%     405        71        45        1        0      0     0
+GBPUSD M15       780     267    123   15.8%      58         9         2        1        0      0     0
+GBPUSD M5        780     267    126   16.2%     210        39        19        2        0      0     0
+NZDUSD M15       783     241     90   11.5%      43         4         0        0        0      0     0
+USDCAD M15       780     239     84   10.8%      40         4         1        0        0      0     0
+USDCHF M15       780     260    107   13.7%      58        12         1        0        0      0     0
+USDJPY H1        780     211     78   10.0%      21         2         0        0        0      0     0
+USDJPY M15       780     211     77    9.9%      20         4         2        1        0      0     0
+XAUUSD M15       775     234     42    5.4%      20         1         0        0        0      0     0

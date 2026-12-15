@@ -109,6 +109,14 @@ def run(a) -> None:
         return ons(sd, t, *a_, **k_)
     c._new_session = _ns
 
+    class _Multi:
+        def __init__(self, cs): self.cs = cs
+        def __getitem__(self, k): return self.cs[0][k]
+        def __setitem__(self, k, v):
+            dlt = v - self.cs[0][k]
+            for c_ in self.cs:
+                c_[k] += dlt
+
     def _summ():
         rows = pd.DataFrame(c.rej.rows)
         if len(rows):
@@ -118,16 +126,22 @@ def run(a) -> None:
             return {}, {}
         tr["t"] = pd.to_datetime(tr["bar_time"], utc=True, format="mixed")
         per = {"y13": collections.Counter(), "y45": collections.Counter()}
+        yr = collections.defaultdict(collections.Counter)      # calendar year, years 1-3 only (y4-5 stays totals)
+
+        def B(t):
+            if t < split:
+                return _Multi([per["y13"], yr[str(t.year)]])
+            return per["y45"]
         for k_, g_ in (("sessions", None),):
             pass
         conf = tr.index[tr["to_state"] == "CONFIRMED"].tolist()
         for i in tr.index[tr["to_state"] == "SWEPT"]:
-            per["y13" if tr.loc[i, "t"] < split else "y45"]["sweeps"] += 1
+            B(tr.loc[i, "t"])["sweeps"] += 1
         for i in tr.index[tr["trigger"] == "frozen_bias_ok"]:
-            per["y13" if tr.loc[i, "t"] < split else "y45"]["armed_sessions"] += 1
+            B(tr.loc[i, "t"])["armed_sessions"] += 1
         for k in conf:
             t0 = tr.loc[k, "t"]
-            o = per["y13" if t0 < split else "y45"]
+            o = B(t0)
             o["confirmed"] += 1
             nxt = tr.iloc[k + 1:]
             nxt = nxt[nxt["from_state"] == "CONFIRMED"]
@@ -157,14 +171,17 @@ def run(a) -> None:
         for t_ in c.trades:
             tt = pd.Timestamp(t_.entry_time)
             tt = tt.tz_convert("UTC") if tt.tzinfo else tt.tz_localize("UTC")
-            per["y13" if tt < split else "y45"]["filled"] += 1
-        return {k: dict(v) for k, v in per.items()}, {}
+            B(tt)["filled"] += 1
+        out_ = {k: dict(v) for k, v in per.items()}
+        out_["by_year13"] = {k: dict(v) for k, v in yr.items()}
+        return out_, {}
 
     def _write(partial=False):
         per, _ = _summ()
         tot = collections.Counter()
-        for v in per.values():
-            tot.update(v)
+        for k_, v in per.items():
+            if k_ in ("y13", "y45"):
+                tot.update(v)
         tot["sessions"] = nsess[0]
         dest = a.out + (".partial" if partial else "")
         with open(dest + ".tmp", "w") as fh:          # atomic: a kill never leaves a half-written file

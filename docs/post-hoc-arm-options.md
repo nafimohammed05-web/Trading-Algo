@@ -2,7 +2,7 @@
 
 **Status: POST-HOC, DRAFT.** Written after the five-year real-bias funnel was run. Nothing here is signed. No expectancy, R or P&L was computed for any arm (spec 15.2/15.6). The v2.1 amendment below is draft-only until the owner signs it.
 
-Source: `docs/gate-funnel-5y-real-bias-oanda.txt` (OANDA, 2021-12-15 to 2026-10-30, years 1-3 = to 2024-12-14, years 4-5 from 2024-12-15). ECN sensitivity was still running when this was written and is NOT included; update this note when it lands.
+Source: `docs/gate-funnel-5y-real-bias-oanda.txt` (OANDA, 2021-12-15 to 2026-10-30, years 1-3 = to 2024-12-14, years 4-5 from 2024-12-15). ECN results are in section 2c (full combined table: `docs/gate-funnel-5y-real-bias.txt`).
 
 ## 1. Requirement (owner-supplied spec 15)
 V2 (years 1-3): >= 200 trades (~67/yr). V3 (years 4-5): >= 150 trades (~75/yr), plus expectancy/PF/drawdown/1.5x-spread tests that are moot without the sample.
@@ -23,6 +23,37 @@ The zero-fill result above is NOT yet treated as a finding. Diagnostics only (co
 ## 4b. Additional option (POST-HOC, not selected): review the bias gate
 **E. Is the bias gate too strict by design, or just doing its job?** Possible structural causes to measure (not to tune): components cancelling (B1 mean-reversion vs B2/B5 trend), B3 tracking the Asian range (position inside the range at the 02:00 freeze), and |B| >= 3 being needed out of a typical range of 0-6. Any change to `bias_threshold` or to the B components follows the same rule as every other option: decided on **years 1-3 feasibility counts only**, never on P&L or expectancy, and signed off by the owner. Nothing has been or will be tuned before that.
 
+
+## 2c. Checks completed 2026-12-15 (counts and wiring only; years 4-5 untouched)
+**Regression:** passed (see 2b). **ECN, years 1-3, pooled over 14 combinations:** 1,455 sweeps, 248 confirmed, 142 reach G10, 20 pass G10, 1 order, 0 fills (OANDA: 1,462 / 249 / 109 / 7 / 0 / 0).
+
+**Cross-tab by instrument (years 1-3, OANDA; `docs/cross-tab-armed-vs-funnel-y13.txt`).** "Armed" = directional bias, direction permitted, dollar agrees, DOL exists.
+
+| inst | TF | armed % of sessions | sweeps | confirmed | reach G10 | pass G10 |
+|---|---|---|---|---|---|---|
+| EURUSD | M15 / M5 | 21.7 / 22.2 | 82 / 274 | 11 / 60 | 1 / 30 | 0 / 0 |
+| GBPJPY | M15 / M5 / H1 | 30.4 / 30.4 / 30.3 | 117 / 405 / 78 | 15 / 71 / 10 | 7 / 45 / 0 | 2 / 1 / 0 |
+| GBPUSD | M15 / M5 | 15.8 / 16.2 | 58 / 210 | 9 / 39 | 2 / 19 | 1 / 2 |
+| USDJPY | M15 / H1 | 9.9 / 10.0 | 20 / 21 | 4 / 2 | 2 / 0 | 1 / 0 |
+| AUDUSD, NZDUSD, USDCAD, USDCHF (M15) | | 10.8 / 11.5 / 10.8 / 13.7 | 36 / 43 / 40 / 58 | 7 / 4 / 4 / 12 | 1 / 0 / 1 / 1 | 0 |
+| XAUUSD | M15 | 5.4 | 20 | 1 | 0 | 0 |
+
+**Correction to the premise that XAUUSD "passes G10".** It passed 7 of 7 only in the forced-bias 3-month window, where bias armed all 66 sessions. Under real bias over years 1-3 it is armed in 5.4% of sessions (42 of 775), has 20 sweeps, 1 confirmed setup (which dies at the G9 stop-width check) and nothing reaches G10. The high-armed instruments (EURUSD 22%, GBPJPY 30%) do reach G10 in numbers but fail it on cost share: stops are only a few multiples of the spread. So the two constraints bind on different instruments: bias leaves too few sessions where G10 is easy (gold), and G10 removes most setups where bias is plentiful (EUR/GBP/JPY). The funnel is multiplicative (armed share x sweeps per armed session x confirmation x G8 x G10 x score), and no instrument has a good value at every stage.
+
+**Where directional sessions die before arming (years 1-3, directional = |B| >= 3, counts of instrument-sessions):** dollar bias disagrees in 1,080 of the USD-pair directional sessions (strict mode treats a flat dollar bias as disagreement; the dollar is flat in about 64% of sessions), 120 gold shorts are discarded by C5, and 0 die at "no DOL". `permissive` mode is the pre-registered ablation X1, not the primary. GBPJPY has no dollar gate (leg proxy only), which is why its armed share equals its directional share.
+
+**Score table for the 7 G10 passes (all at |B| = 3, years 1-3, OANDA).** Totals 34-56 vs floors 60 or 80; none reached the floor. Four of seven were classed HRLR (floor 80, environment -10). Six of seven carried the obstructed-path penalty (-12). Divergence was absent in all seven (6 of 12 points). Cost share was 0.083-0.097 for six of the seven (0 cost points; they passed G10 narrowly). With |B| = 4 the bias term would be 2 points higher, not enough to matter. The forced XAUUSD passes (|B| = 4, NEUTRAL, no path penalty, divergence confirmed) scored 74-80. So the floor is reachable (a Tier A, nested, divergent, unobstructed, neutral setup scores about 84) but real-bias G10 passes carry at least one of HRLR, obstructed path or missing divergence. Path obstruction is an owner-decided interpretation: any opposing H1+ array overlapping the entry-to-DOL range counts, with no distance filter; with DOLs this far (RR 2-5) that overlaps almost always.
+
+**Wiring and coverage (no setups or outcomes for years 4-5).** DXY: synthetic series present 2021-11-01 to 2026-10-30, `synthetic_ok` true, and the dollar bias was never `USD_FLAT_INVALID` in any session in any year, so the data never triggered fail-closed in 2025-26. The fail-closed behaviour itself is unit-tested (`tests/test_bias.py`: stale, NaN and invalid series return `USD_FLAT_INVALID` and `dollar_agrees` returns false). Events: 8 BoE, 8 BoJ, 8 ECB, 8 FOMC and 11-12 NFP per year in 2021-2026 (2025 NFP is 11: the October 2025 report has no entry). `s_norm`: 100% of 02:00-17:00 NY buckets populated for every instrument in 2022-2026 (about 55% in 2021, the warm-up before the run starts on 2021-12-15). No B1-B5 component is missing in any session; B4 is zero in 95-99% of sessions (gates, flat GBPJPY legs); B5 is never zero.
+
+**Bug assessment (provisional).** The regression reproduced the old numbers exactly, no component or input is missing, DXY/events/`s_norm` cover 2025-26, and the score and bias behaviour matches the spec as implemented (including the owner decisions on path obstruction and HRLR). I found no bug. This is not independent proof: the regression compares the code with itself, and V1 (the 20 labelled setups) remains the real correctness test of setup detection.
+
+**Recommendation (not a decision; nothing tuned).**
+1. Treat the verdict as standing for spec v2.0 as written: V3 is not reachable on this evidence, pending the per-year table and V1.
+2. Do not select a primary arm. Ask for owner sign-off to run counts-only sensitivities on years 1-3 only, each pre-declared in the amendment: ablation X1 (`dxy_agree_mode = permissive`), `bias_threshold` 2, and both together. Neither is a [G] change. Decision rule: fills per year only; no expectancy.
+3. Treat option E (bias gate) as the primary lever, since it is where gold and the USD pairs lose most sessions, and the dollar gate as the largest single contributor. Wider pooled universe (B) is the second lever and only helps if new instruments are armed more often and have wider stops than the current ones.
+4. Do not loosen G10 or any [G] bound.
+
 ## 3. Verdict
 Under spec v2.0 as written, with real bias, on OANDA retail quotes, **no arm can reach the V2 or V3 sample**. "V3: cannot be satisfied, insufficient trades" is a valid M5 verdict and is the current finding. Pooling more of the same instruments does not close a gap of this size: ~7 G10 passes in 3 years across 14 combinations would have to become ~200 fills (a ~30x or greater increase), and even those 7 produced no order.
 
@@ -30,7 +61,7 @@ Under spec v2.0 as written, with real bias, on OANDA retail quotes, **no arm can
 - **A. Accept the verdict.** Record "V3: cannot be satisfied, insufficient trades" and stop M5 for this spec version. Zero further tuning.
 - **B. v2.1: wider pooled universe.** Add instruments (e.g. further JPY/EUR/AUD crosses, other metals) to the traded set. Feasibility test = counts of fills per year per instrument, years 1-3 only. Honest expectation from section 3: needs an order-of-magnitude more *productive* instruments; the data above does not support that, so this is only worth running if the new instruments have structurally wider stops relative to spread (check cost share, not P&L).
 - **C. v2.1: signal timeframe / entry construction.** Wider stops are the lever (cost share = spread/R). Candidates are higher signal timeframes (H1 for the JPY pairs, already counted above and also 0) or a different stop construction. This changes the strategy, not the count of instruments, and must be defined on feasibility only.
-- **D. Venue.** ECN adds about one G10 pass in the 3-month study; expected not to change the verdict. Confirm when the ECN column finishes.
+- **D. Venue.** ECN (assumed 0.3x OANDA median spread plus commission; unconfirmed) lifts years 1-3 G10 passes from 7 to 20 and orders placed from 0 to 1, still 0 fills. It does not change the verdict.
 
 ## 5. Draft v2.1 amendment (new primary arm) — NOT SIGNED
 - Primary arm: <to be filled after the owner chooses A/B/C; instruments, TF_s per instrument, venue = OANDA retail>.
