@@ -54,6 +54,18 @@ The zero-fill result above is NOT yet treated as a finding. Diagnostics only (co
 3. Treat option E (bias gate) as the primary lever, since it is where gold and the USD pairs lose most sessions, and the dollar gate as the largest single contributor. Wider pooled universe (B) is the second lever and only helps if new instruments are armed more often and have wider stops than the current ones.
 4. Do not loosen G10 or any [G] bound.
 
+## 2d. Per-year funnel, years 1-3 (2026-12-21; OANDA, real bias; counts only)
+Determinism check: all 14 combinations in the new years 1-3 run match the earlier five-year run's years 1-3 counts exactly (0 differences).
+```
+Years 1-3 per-year funnel, pooled over 14 instrument/TF combos (OANDA, real bias). Session counts are instrument-sessions (9 instruments).
+year   inst-sessions  |B|>=3  armed  sweeps confirmed  g8 rr g9 stop reach G10 pass G10 score deaths orders fills
+2021             116      40     17      24         3      1       1         0        0            0      0     0
+2022            2331     706    337     514        72     22       7        36        5            5      0     0
+2023            2330     743    363     522        95     36       9        37        1            1      0     0
+2024            2241     682    303     402        79     24       4        36        1            1      0     0
+```
+Notes: "inst-sessions", "|B|>=3" and "armed" are counted per instrument (9 instruments, one row per instrument-session) from the freeze pass; sweeps onward are pooled over the 14 instrument/timeframe combinations, so EURUSD, GBPUSD, USDJPY and GBPJPY appear more than once there. 2021 is the 17 days from 2021-12-15. Reading: the pattern is stable across 2022-2024: about 300-360 armed instrument-sessions and 400-520 sweeps a year produce 72-95 confirmed setups, 36-37 reaching G10 in 2022-24, and 1-5 passing it. 2022 is the only year with more than 1 G10 pass. No year produces an order.
+
 ## 3. Verdict
 Under spec v2.0 as written, with real bias, on OANDA retail quotes, **no arm can reach the V2 or V3 sample**. "V3: cannot be satisfied, insufficient trades" is a valid M5 verdict and is the current finding. Pooling more of the same instruments does not close a gap of this size: ~7 G10 passes in 3 years across 14 combinations would have to become ~200 fills (a ~30x or greater increase), and even those 7 produced no order.
 
