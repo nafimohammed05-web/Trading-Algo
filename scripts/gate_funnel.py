@@ -55,6 +55,15 @@ def run(a) -> None:
 
     ev = EV.load_events_csv("data/events/tier1_events.csv")
     cfg = EngineConfig()
+    if a.cfg:                                         # pre-registered sensitivity overrides only; defaults untouched when absent
+        kv = {}
+        for item in a.cfg:
+            k, v = item.split("=", 1)
+            cur = getattr(cfg, k)
+            kv[k] = type(cur)(v) if not isinstance(cur, bool) else v.lower() in ("1", "true")
+        cfg = dataclasses.replace(cfg, **kv)         # re-runs the [G]/[E] validation: a [G] violation raises
+        print("CFG OVERRIDES:", kv, "config_hash", cfg.config_hash(), flush=True)
+    base_cfg = cfg
     d = build_instrument_data("data/store", a.inst, a.start, a.end, events=ev, tf_s=a.tf)
     factor = 1.0
     if a.venue == "ecn":
@@ -69,7 +78,7 @@ def run(a) -> None:
     legs = {}
     if a.dir == "real":
         for leg in BI.CROSS_PROXY.get(a.inst, ()):
-            legs[leg] = Cascade(build_instrument_data("data/store", leg, a.start, a.end, events=ev))
+            legs[leg] = Cascade(build_instrument_data("data/store", leg, a.start, a.end, events=ev), cfg=base_cfg)
     c = Cascade(d, cfg=cfg, proxy_legs=legs)
     if factor != 1.0:
         oq = c._quote
@@ -293,6 +302,7 @@ if __name__ == "__main__":
     r.add_argument("inst"); r.add_argument("start"); r.add_argument("end")
     r.add_argument("venue", choices=["oanda", "ecn"]); r.add_argument("dir", choices=["long", "short", "real"])
     r.add_argument("out")
+    r.add_argument("--cfg", action="append", default=None)       # pre-registered override, key=value (repeatable)
     r.add_argument("--score-log", default=None)      # diagnostic: dump every Stage-6 score evaluation (counts/factors only)
     r.add_argument("--split", default="2024-12-15")   # years 1-3 | years 4-5 boundary (5y window from 2021-12-15)
     r.add_argument("--ecn-spread", type=float, default=None)     # override; default = ecn_assumptions()
