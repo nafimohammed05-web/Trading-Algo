@@ -21,4 +21,6 @@ For each of A1, A2, C1-C3 (arm definitions in `scripts/gate_funnel.py` ARMS) and
 
 ## Log
 Every run is listed here with its date and output path when it is executed:
-- (none yet)
+- 2026-12-21 (decided BEFORE any S run existed; owner approved): a variant means the same setting everywhere. For GBPJPY, the GBPUSD and USDJPY leg cascades that supply its B4 proxy use the same overridden config as the main cascade (`dxy_agree_mode`, `bias_threshold`). Reason: otherwise `bias_threshold` 2 would apply to GBPJPY's own bias but not to the leg biases that feed it, mixing two settings in one run. With no `--cfg` the legs use the default config exactly as before (regression reproduced the 3-month numbers exactly after this change).
+- Runner: `bash scripts/sensitivity_s123.sh ../sens 3` (resumable: skips finished JSONs; month-by-month progress lines go to `../sens/S<n>/<INST>_<TF>_oanda.json.log`; GBPJPY M5 runs last, one at a time). Outputs `../sens/S1`, `S2`, `S3`.
+- Run entries (appended as each starts/finishes):
