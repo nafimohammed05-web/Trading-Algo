@@ -66,6 +66,25 @@ year   inst-sessions  |B|>=3  armed  sweeps confirmed  g8 rr g9 stop reach G10 p
 ```
 Notes: "inst-sessions", "|B|>=3" and "armed" are counted per instrument (9 instruments, one row per instrument-session) from the freeze pass; sweeps onward are pooled over the 14 instrument/timeframe combinations, so EURUSD, GBPUSD, USDJPY and GBPJPY appear more than once there. 2021 is the 17 days from 2021-12-15. Reading: the pattern is stable across 2022-2024: about 300-360 armed instrument-sessions and 400-520 sweeps a year produce 72-95 confirmed setups, 36-37 reaching G10 in 2022-24, and 1-5 passing it. 2022 is the only year with more than 1 G10 pass. No year produces an order.
 
+## 2e. Pre-registered sensitivities S1-S3: results (2026-12-22; counts only; years 1-3; OANDA)
+S1 = `dxy_agree_mode` permissive, S2 = `bias_threshold` 2, S3 = both (`docs/sensitivity-prereg-2026-12-15.md`; table in `docs/arm-pool-y13.txt`). Each instrument is counted once per arm at the arm's own timeframe.
+
+| | confirmed (A1) | G10 passes (A1) | orders (A1 / A2) | fills (any arm) | fills per year vs 67 |
+|---|---|---|---|---|---|
+| baseline | 202 | 4 | 0 / 0 | 0 | 0.0 |
+| S1 permissive dollar | 341 | 7 | 0 / 0 | 0 | 0.0 |
+| S2 threshold 2 | 272 | 5 | 0 / 0 | 0 | 0.0 |
+| S3 both | 465 | 10 | 0 / 1 | 0 | 0.0 |
+
+Opening the bias gate does what it should upstream (armed instrument-sessions rise from 1,863 to 4,203 and confirmed setups from 249 to 587 across all combinations) but almost nothing survives G10 and the score floor: even S3 passes G10 about 10 times in three years for A1. Fills per year is 0.0 for A1, A2, C1, C2 and C3 under all four settings.
+
+## 3b. Recommendation (NOT a decision; the primary arm stays BLANK)
+1. **Does any arm or variant reach 67 fills a year?** No. Every arm is at 0.0 fills a year under baseline, S1, S2 and S3, so the shortfall is unbounded (not a finite factor). Even as an upper bound, counting every G10 pass as a fill, A1 under S3 gives 10 in three years, about 3.3 a year: at least 20 times short of 67.
+2. **Plain verdict on this evidence: "V3 cannot be satisfied: insufficient trades"** for spec v2.0 as written, including the pre-registered bias-gate sensitivities. Standing caveat: this rests on a cascade that has not yet passed V1 on the owner's labels.
+3. **Options that only raise trade count (none loosens G10 or any [G] bound):** (a) a much wider pooled universe: A1 gets about 1 G10 pass per instrument per three years, so closing a 20x gap would need on the order of 100+ comparable instruments, which is not a realistic amendment; (b) signal timeframes and instruments where stops are structurally wide relative to spread. The H1 candidates (GBPJPY, USDJPY) were included and also produce 0 fills, so this is not supported by the data so far; (c) accept the verdict, record it as the M5 outcome, and put the effort into V1 and the paper-trading/plumbing milestones, treating v2.1 as a strategy redesign rather than a count-raising amendment. My recommendation is (c) unless V1 shows detection bugs, in which case the funnel must be rerun first.
+4. **For you to decide, one line:** should the -12 path-obstruction penalty keep counting any opposing H1+ array that overlaps entry-to-target regardless of distance? It fired on 6 of 7 baseline G10 passes, and I changed nothing. (Even removing it entirely cannot rescue the trade rate: S3 has 19 G10 passes in three years across all combinations, so the ceiling is a few a year.)
+5. Primary arm for the v2.1 amendment: BLANK until you choose and sign.
+
 ## 3. Verdict
 Under spec v2.0 as written, with real bias, on OANDA retail quotes, **no arm can reach the V2 or V3 sample**. "V3: cannot be satisfied, insufficient trades" is a valid M5 verdict and is the current finding. Pooling more of the same instruments does not close a gap of this size: ~7 G10 passes in 3 years across 14 combinations would have to become ~200 fills (a ~30x or greater increase), and even those 7 produced no order.
 

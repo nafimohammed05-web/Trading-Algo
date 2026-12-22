@@ -1,0 +1,13 @@
+Per-combo years 1-3 funnel by variant (OANDA). armed / sweeps / confirmed / reach G10 / pass G10 / orders / fills
+baseline  all 14 combos pooled (NOT an arm rate): armed 1863 sweeps 1462 conf 249 reach 109 pass 7 orders 0 fills 0
+S1        all 14 combos pooled (NOT an arm rate): armed 3150 sweeps 2317 conf 417 reach 182 pass 12 orders 0 fills 0
+S2        all 14 combos pooled (NOT an arm rate): armed 2380 sweeps 1884 conf 342 reach 152 pass 10 orders 0 fills 0
+S3        all 14 combos pooled (NOT an arm rate): armed 4203 sweeps 3127 conf 587 reach 250 pass 19 orders 1 fills 0
+
+Arm projection (each instrument once, at the arm's timeframe). Fills = years 1-3 total; per year = /3; requirement 67/yr (200 total)
+arm                                                                   baseline                    S1                    S2                    S3
+A1 (as written: M5 EURUSD/GBPUSD/GBPJPY, M15 others)    conf202 pass4 ord0 fill0 (0.0/yr)conf341 pass7 ord0 fill0 (0.0/yr)conf272 pass5 ord0 fill0 (0.0/yr)conf465 pass10 ord0 fill0 (0.0/yr)
+A2 (M15 for all)                                        conf67 pass4 ord0 fill0 (0.0/yr)conf145 pass6 ord0 fill0 (0.0/yr)conf96 pass5 ord0 fill0 (0.0/yr)conf217 pass11 ord1 fill0 (0.0/yr)
+C1 (XAUUSD M15 only)                                    conf1 pass0 ord0 fill0 (0.0/yr)conf4 pass1 ord0 fill0 (0.0/yr)conf2 pass0 ord0 fill0 (0.0/yr)conf5 pass1 ord0 fill0 (0.0/yr)
+C2 (XAUUSD M15 + GBPJPY H1 + USDJPY H1)                 conf13 pass0 ord0 fill0 (0.0/yr)conf23 pass3 ord0 fill0 (0.0/yr)conf22 pass1 ord0 fill0 (0.0/yr)conf36 pass4 ord0 fill0 (0.0/yr)
+C3 (XAUUSD M15 + GBPJPY M15/H1 + USDJPY M15/H1)         conf32 pass3 ord0 fill0 (0.0/yr)conf52 pass7 ord0 fill0 (0.0/yr)conf50 pass5 ord0 fill0 (0.0/yr)conf74 pass9 ord0 fill0 (0.0/yr)
