@@ -509,3 +509,8 @@ Spec: `claude/decision-engine-methodology-v2.md` (project docs; not stored in th
 4. M4 plumbing when wanted: `python scripts/m4_plumbing.py` (diagnostic window and synthetic data only; load is light now). Open build: E4 breaker, OB/breaker builders, pyramiding, SD-projection runner.
 5. Owner-owed: 20 labels (gates V1), chart timezone, SOURCES.md spot-check, Bloomberg DXY export, OANDA practice account (token in `.env` by the owner; never ask for it).
 - Scratch outside the repo (`C:\\Users\\nafim\\work\\`): KEEP `sanity/`, `fun5y/`, `fun_y13/`, `sens/`, `cal/`, `events_2024_manual_backup.csv`, `venv/`; everything else listed in earlier notes is deletable one-offs (`fun/`, `fun2/`, `fun5y_old/`, `patch*.py`, `*_diag*.py`, `smoke*`, `build*.log`, etc.).
+
+## Status 2026-12-22 (later)
+- Owner decisions: path-obstruction -12 penalty LEFT AS IS (open design question, no variant run). Verdict recorded as PROVISIONAL in `docs/provisional-verdict.md` ("V3 cannot be satisfied, insufficient trades", pending V1); primary arm BLANK; no new arms, sensitivities or parameter changes.
+- G10 passers' deaths (existing outputs): baseline 7/7, S1 12/12, S2 10/10 died at the score floor; S3 18/19 at the floor, 1 order placed, 0 fills. G8 precedes G10 in the engine, so nothing dies at R:R after G10.
+- Labelling: the old gallery (`data/reference/setups/gallery.html`) is NOT blind (captions and chart lines show engine classification; `setups_to_label.csv` has `label_provisional`). Use `scripts/make_blind_gallery.py` -> `data/reference/setups_blind/gallery_blind.html`, fill `docs/labels_v1_template.csv`, save `data/reference/setups/labels_v1.csv`. No human_verdict suggested or pre-filled.

@@ -29,3 +29,6 @@ Any 20 from the 60-setup sample (`data/reference/setups/setups_to_label.csv`), i
 
 ## Tolerances
 Times must match **exactly** (to the signal-timeframe bar). Prices must agree within `--price-tol` (default 0.0002 = 2 pips on 4-decimal pairs, scaled x100 for JPY pairs); set `0` to demand exact agreement. Blank cells are not checked.
+
+## Blind gallery (use this one)
+`python scripts/make_blind_gallery.py` writes `data/reference/setups_blind/gallery_blind.html` (candles only, NY-time axis, 02:00 and 17:00 NY lines; no engine pool/sweep/entry/stop lines, no tier or displacement text). The older `data/reference/setups/gallery.html` and `setups_to_label.csv` show the scanner's own classification and a rule-based `label_provisional`, so labelling from them is not blind; do not use them for V1.
