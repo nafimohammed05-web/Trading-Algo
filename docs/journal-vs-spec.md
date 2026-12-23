@@ -11,7 +11,7 @@ This note only describes differences. It recommends no rule changes, and the lab
 
 **Clock.** For the 11 GBPJPY backtests, I checked journal times against the raw OANDA M1 bars. The chart clock fits UTC+1 throughout June–August, even where the chart label reads "UTC" (#008 onwards):
 - At UTC+1, every price falls inside its bar's range at the logged minute: 20 of 20 events, with #007's times only approximate.
-- At UTC, 3 of 20 fit.
+- At UTC, 2 of 20 fit (#013 entry, #016 exit).
 
 New York times below use that fit (journal time minus 5 hours). The offset is a measurement and is not hardcoded anywhere.
 

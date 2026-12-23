@@ -473,7 +473,7 @@ Spec: `claude/decision-engine-methodology-v2.md` (project docs; not stored in th
 - Spec 15 numbers (owner-supplied): V1 = reproduce all 20 labelled setups + no reviewer-rejected setup + look-ahead/determinism/cost-model(no mid fills)/kill-switch drills. V2 (years 1-3, calibration only) >= 200 trades. V3 (years 4-5, never examined) >= 150 trades, expectancy > +0.15R, PF > 1.25, max DD < 12R, expectancy > 0 at 1.5x spread; report break-even spread multiple at 0.5/1.0/1.5/2.0x. 15.2: any undocumented tuning run invalidates OOS. Need ~67/yr (V2) and 75/yr (V3), pooled across the universe.
 - Universe/timeframe choices come from YEARS 1-3 COUNTS ONLY (years 4-5 split at 2024-12-15; report y4-5 as totals only). No expectancy/P&L on candidate arms. "V3: cannot be satisfied, insufficient trades" is a valid M5 verdict. If every arm falls short, the amendment may only raise trade count (wider pooled universe, more instruments), NEVER loosen G10.
 - The v2.1 amendment is DRAFT-ONLY until the owner signs it.
-- Owner's journal clock runs about 1 hour ahead of NY (fits 4/4 trades at journal-1h); chart timezone still to be confirmed by the owner. Do not hardcode the offset.
+- Owner's journal (Traders Casa) chart clock = UTC+1 (raw-data fit 20/20, see Status 2026-12-23). Chart timezone item CLOSED by the owner 2026-12-23. Still do not hardcode the offset.
 - Never ask for the OANDA token; owner puts it in `.env`.
 
 ## Status 2026-12-12 (sanity check, INTERIM)
@@ -507,7 +507,7 @@ Spec: `claude/decision-engine-methodology-v2.md` (project docs; not stored in th
 2. Owner decisions pending: path-obstruction penalty question; whether to accept the verdict (option c) or commission a v2.1 redesign; amendment primary arm stays blank until signed.
 3. If V1 shows detection bugs: fix, then rerun the funnel (`scripts/funnel_y13.sh`, `scripts/sensitivity_s123.sh`) and re-pool (`scripts/arm_pool.py`).
 4. M4 plumbing when wanted: `python scripts/m4_plumbing.py` (diagnostic window and synthetic data only; load is light now). Open build: E4 breaker, OB/breaker builders, pyramiding, SD-projection runner.
-5. Owner-owed: 20 labels (gates V1), chart timezone, SOURCES.md spot-check, Bloomberg DXY export, OANDA practice account (token in `.env` by the owner; never ask for it).
+5. Owner-owed: 20 labels (gates V1), SOURCES.md spot-check, Bloomberg DXY export, OANDA practice account (token in `.env` by the owner; never ask for it).
 - Scratch outside the repo (`C:\\Users\\nafim\\work\\`): KEEP `sanity/`, `fun5y/`, `fun_y13/`, `sens/`, `cal/`, `events_2024_manual_backup.csv`, `venv/`; everything else listed in earlier notes is deletable one-offs (`fun/`, `fun2/`, `fun5y_old/`, `patch*.py`, `*_diag*.py`, `smoke*`, `build*.log`, etc.).
 
 ## Status 2026-12-22 (later)
@@ -517,6 +517,14 @@ Spec: `claude/decision-engine-methodology-v2.md` (project docs; not stored in th
 
 ## Status 2026-12-23
 - Owner's trading journal (PDF, 16 trades; NOT in the repo; AI-written grades ignored) received as background only. Trades are years 4-5: no engine run, no tuning, outcomes/win rate not evidence, never used for the 20 labels.
-- Clock check (raw OANDA GBPJPY M1 lookups only; scratch script outside the repo): for Traders Casa backtests #004-#011, #013, #014, #016, logged prices fall inside the M1 bar range at the logged minute on 20/20 events at UTC+1 vs 3/20 at UTC, including #008+ whose chart label reads "UTC". #007 times are approximate and fit neither (exit price traded only 12:37-12:49 UTC). Entries in NY: #004 08:51, #005 13:35, #006 08:08, #008 09:56, #009 09:48, #010 06:29, #011 08:05, #013 06:58, #014 14:52, #016 10:57. Measurement only; offset NOT hardcoded.
+- Clock check (raw OANDA GBPJPY M1 lookups only; scratch script outside the repo): for Traders Casa backtests #004-#011, #013, #014, #016, logged prices fall inside the M1 bar range at the logged minute on 20/20 events at UTC+1 vs 2/20 at UTC (corrected 2026-12-23; was mis-stated as 3), including #008+ whose chart label reads "UTC". #007 times are approximate and fit neither (exit price traded only 12:37-12:49 UTC). Entries in NY: #004 08:51, #005 13:35, #006 08:08, #008 09:56, #009 09:48, #010 06:29, #011 08:05, #013 06:58, #014 14:52, #016 10:57. Measurement only; offset NOT hardcoded.
 - `docs/journal-vs-spec.md`: one-page style-vs-rules comparison (differences only, no recommended rule changes).
 - Next session: unchanged from the 2026-12-22 list (labels first; if `labels_v1.csv` exists run `scripts/v1_check.py` first).
+- Labelling made hand-doable (owner request 2026-12-23):
+  - `docs/labelling-guide.md` states every rule in plain English: pools A/B/C, sweep, BOS vs CISD, qualifying gap, E1/E2/E3, stop, G7, G8 via the DOL, G10, the 20-bar limit and final_state. It includes a column checklist and a worked example with invented prices (ABCUSD).
+  - `scripts/make_blind_gallery.py` was rewritten to show raw data only:
+    - Charts: an overview, two zooms and an ATR panel. Every chart shows the same reference levels (prev day/week, Asian, London), shaded windows and Tier-1 events, with nothing marked as swept.
+    - Per setup: a level table and `data/<id>_bars.csv` (NY times, mid OHLC, ATR signal/M15/H1, spread, s_norm, rho60, window), plus `<id>_tfc.csv` (context timeframe, 300 bars back).
+  - ATR, rho and levels use independent code. Cross-checked against the engine's data prep: ATR matches within 5e-7 (rounding) and levels match exactly on 2 setups.
+  - Optional `IDS` args refresh single setups without rewriting the page. A full run takes about 7.5 min.
+- OPEN, owner decision (not changed): the score (Stage 6) and the event calm test cannot be judged by hand. Options are in `docs/labelling-guide.md` §10 (leave final_state blank for setups that pass G10, add a "reaches score" value, choose setups that die earlier; avoid the 4 event sessions, etc.). V1 requirements are unchanged.

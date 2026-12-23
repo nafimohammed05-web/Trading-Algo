@@ -31,4 +31,9 @@ Any 20 from the 60-setup sample (`data/reference/setups/setups_to_label.csv`), i
 Times must match **exactly** (to the signal-timeframe bar). Prices must agree within `--price-tol` (default 0.0002 = 2 pips on 4-decimal pairs, scaled x100 for JPY pairs); set `0` to demand exact agreement. Blank cells are not checked.
 
 ## Blind gallery (use this one)
-`python scripts/make_blind_gallery.py` writes `data/reference/setups_blind/gallery_blind.html` (candles only, NY-time axis, 02:00 and 17:00 NY lines; no engine pool/sweep/entry/stop lines, no tier or displacement text). The older `data/reference/setups/gallery.html` and `setups_to_label.csv` show the scanner's own classification and a rule-based `label_provisional`, so labelling from them is not blind; do not use them for V1.
+`python scripts/make_blind_gallery.py` writes `data/reference/setups_blind/gallery_blind.html`. It holds raw market data only:
+- **Charts:** candles at the signal timeframe, with an overview and two zoomed panels. Every chart shows the same reference levels (previous day/week, Asian, London highs and lows), shaded windows and Tier-1 events.
+- **Level table:** exact prices of those levels, ATRs at 02:00 and the typical spread.
+- **Two CSVs per setup:** every bar with NY times, mid prices, ATR, spread, typical spread, rho60 and window; plus the context timeframe.
+
+There are no engine pool, sweep, entry or stop lines, and no tier or displacement text. **The rules for every column, in plain English, with a worked example: `docs/labelling-guide.md`.** The older `data/reference/setups/gallery.html` and `setups_to_label.csv` show the scanner's own classification and a rule-based `label_provisional`, so labelling from them is not blind; do not use them for V1.
