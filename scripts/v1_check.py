@@ -19,7 +19,11 @@ ap = argparse.ArgumentParser()
 ap.add_argument("labels")
 ap.add_argument("--price-tol", type=float, default=0.0002, help="price tolerance in price units (default 2 pips on 4-decimal pairs; use 0.02 for JPY pairs)")
 a = ap.parse_args()
-labels = V.load_labels(a.labels)
+try:
+    labels = V.load_labels(a.labels)
+except V.LabelFormatError as e:
+    print("LABEL FILE ERROR (nothing was compared):", e)
+    sys.exit(2)
 groups = collections.defaultdict(list)
 for l in labels:
     groups[(l["inst"], l["tf"] or None, l["session"], l["direction"])].append(l)

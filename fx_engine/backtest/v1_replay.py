@@ -5,8 +5,10 @@ to the labelled direction (labels are about setup mechanics; bias is tested else
 from __future__ import annotations
 
 import csv
+import datetime as _dt
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 
 LABEL_FIELDS = [
@@ -21,10 +23,88 @@ TIME_FIELDS = ["sweep_bar_close_ny", "disp_detect_bar_close_ny", "leg_start_ny",
 PRICE_FIELDS = {"pool_price": "pool_price", "sweep_extreme": "sweep_extreme"}
 
 
+NUM_FIELDS = ["pool_price", "sweep_extreme", "array_entry", "array_stop"]
+
+
+class LabelFormatError(ValueError):
+    """A label cell that cannot be read safely; the message names the row id and the column."""
+
+
+_ISO_DT = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$")
+_UK_DT = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2})(?::(\d{2}))?$")
+_ISO_D = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?: 0{1,2}:00(?::00)?)?$")
+_UK_D = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})(?: 0{1,2}:00(?::00)?)?$")
+
+
+def _ymd(y, m, d, rid, col, raw):
+    try:
+        return _dt.date(int(y), int(m), int(d))
+    except ValueError:
+        raise LabelFormatError(f"row {rid!r}, column {col!r}: {raw!r} is not a real date") from None
+
+
+def normalise_datetime(raw: str, rid: str, col: str) -> str:
+    """Accept ISO (YYYY-MM-DD HH:MM[:SS]) or Excel UK (DD/MM/YYYY HH:MM[:SS]); return YYYY-MM-DD HH:MM.  Seconds must be
+    00.  Anything else (two-digit years, AM/PM, text months) stops with a message naming the cell."""
+    m = _ISO_DT.match(raw) or _UK_DT.match(raw)
+    if not m:
+        raise LabelFormatError(f"row {rid!r}, column {col!r}: cannot read {raw!r} as a date-time; "
+                               "use YYYY-MM-DD HH:MM or DD/MM/YYYY HH:MM (UK, 4-digit year)")
+    g = m.groups()
+    day = _ymd(*(g[:3] if m.re is _ISO_DT else (g[2], g[1], g[0])), rid, col, raw)
+    hh, mm, ss = int(g[3]), int(g[4]), int(g[5] or 0)
+    if hh > 23 or mm > 59 or ss != 0:
+        raise LabelFormatError(f"row {rid!r}, column {col!r}: {raw!r} is not a whole-minute time")
+    return f"{day:%Y-%m-%d} {hh:02d}:{mm:02d}"
+
+
+def normalise_date(raw: str, rid: str, col: str) -> str:
+    m = _ISO_D.match(raw) or _UK_D.match(raw)
+    if not m:
+        raise LabelFormatError(f"row {rid!r}, column {col!r}: cannot read {raw!r} as a date; "
+                               "use YYYY-MM-DD or DD/MM/YYYY (UK, 4-digit year)")
+    g = m.groups()
+    return f"{_ymd(*(g if m.re is _ISO_D else (g[2], g[1], g[0])), rid, col, raw):%Y-%m-%d}"
+
+
+def _read_rows(path) -> list[dict]:
+    """UTF-8 with or without BOM (Excel "CSV UTF-8"), falling back to Windows-1252 (Excel plain "CSV")."""
+    for enc in ("utf-8-sig", "cp1252"):
+        try:
+            with open(path, newline="", encoding=enc) as f:
+                rd = csv.DictReader(f)
+                rows = list(rd)
+                header = [h.strip() for h in (rd.fieldnames or [])]
+            break
+        except UnicodeDecodeError:
+            continue
+    missing = [c for c in LABEL_FIELDS if c not in header]
+    if missing:
+        raise LabelFormatError(f"header is missing column(s) {missing}; the header must match docs/labels_v1_template.csv "
+                               "(a file saved with ';' separators or renamed columns cannot be read)")
+    return [{(k or "").strip(): (v or "").strip() for k, v in r.items()} for r in rows]
+
+
 def load_labels(path) -> list[dict]:
-    with open(path, newline="", encoding="utf8") as f:
-        rows = [{k: (v or "").strip() for k, v in r.items()} for r in csv.DictReader(f)]
-    return [r for r in rows if r.get("id")]
+    """Read a label file and normalise Excel-edited cells.  Raises LabelFormatError naming the bad cell."""
+    out = []
+    for r in _read_rows(path):
+        if not r.get("id"):
+            continue
+        rid = r["id"]
+        if r.get("session"):
+            r["session"] = normalise_date(r["session"], rid, "session")
+        for c in TIME_FIELDS:
+            if r.get(c):
+                r[c] = normalise_datetime(r[c], rid, c)
+        for c in NUM_FIELDS:
+            if r.get(c):
+                try:
+                    float(r[c])
+                except ValueError:
+                    raise LabelFormatError(f"row {rid!r}, column {c!r}: {r[c]!r} is not a number (use a dot for decimals)") from None
+        out.append(r)
+    return out
 
 
 @dataclass

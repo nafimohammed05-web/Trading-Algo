@@ -7,3 +7,4 @@ GBPJPY M5 2022-05-23 14:55:00+00:00
 
 # None of the 7 sessions is among the 60 labelling setups (checked by instrument + session).
 # The one gap: written factor 7 reads 'Tier-A DOL & RR>=3 -> 10 / RR 2-3 -> 6' and gives no value for a non-A DOL with RR>=3; the engine scores it 6. Engine total 52 vs 46 if that factor were 0; both are below the floor of 60, so the outcome is the same. Not fixed (owner: report only).
+# 2026-12-23 owner decision: leave the engine's value (6) as it is; logged as an OPEN SPEC QUESTION (factor 7 for a non-Tier-A DOL with RR>=3). See CLAUDE.md.

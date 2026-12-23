@@ -34,6 +34,13 @@ Any 20 from the labelling sample, including some where you say there is **no** s
 | final_gate | e.g. `G7`, `G8`, `G10`, `G6`, `stop_too_wide` | the gate that ended it, blank if SCORE. Not checked by V1 |
 | notes | free text | |
 
+## Editing in Excel
+`v1_check.py` reads files saved by Excel:
+- **Encodings:** UTF-8 with or without a BOM, or Windows-1252.
+- **Dates:** UK `DD/MM/YYYY` or `DD/MM/YYYY HH:MM[:SS]` (seconds must be 00), as well as ISO.
+
+Anything it cannot read safely stops the check with a message naming the row id and column: two-digit years, AM/PM, text months, impossible dates, decimal commas, or a `;`-separated file.
+
 ## Tolerances
 Times must match **exactly** (to the signal-timeframe bar). Prices must agree within `--price-tol` (default 0.0002 = 2 pips on 4-decimal pairs, scaled x100 for JPY pairs); set `0` to demand exact agreement. Blank cells are not checked.
 
