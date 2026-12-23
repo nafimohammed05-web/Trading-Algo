@@ -528,3 +528,16 @@ Spec: `claude/decision-engine-methodology-v2.md` (project docs; not stored in th
   - ATR, rho and levels use independent code. Cross-checked against the engine's data prep: ATR matches within 5e-7 (rounding) and levels match exactly on 2 setups.
   - Optional `IDS` args refresh single setups without rewriting the page. A full run takes about 7.5 min.
 - OPEN, owner decision (not changed): the score (Stage 6) and the event calm test cannot be judged by hand. Options are in `docs/labelling-guide.md` §10 (leave final_state blank for setups that pass G10, add a "reaches score" value, choose setups that die earlier; avoid the 4 event sessions, etc.). V1 requirements are unchanged.
+
+## Status 2026-12-23 (later): owner decisions on labelling
+- Score: option (b). New `final_state` value `SCORE` means the setup passed every gate through G10. `v1_replay.final_state_matches` accepts PENDING, or ARMED via score_below_floor. **V1 labels do NOT validate the score stage.** Tests are in `tests/test_v1_replay.py`.
+- Calm test: option (a). Sessions S10334, S18590, S18770 and S19535 each have a pair Tier-1 event between the session start and one hour after it ends, so they were removed from `docs/labels_v1_template.csv` (now 56 rows). The gallery page still shows all 60 until it is rebuilt.
+- Pilot:
+  - `docs/labelling-order.csv` is made by `scripts/make_label_order.py`: seed 20261223 over the sorted template ids, with no engine results used.
+  - The pilot is S10513, S18595, S14099, S14735 and S13411; it is saved to `data/reference/setups/labels_pilot.csv`.
+  - `v1_check.py` reports fewer than 20 labels as "PILOT, not a V1 pass" (exit 3).
+- Separate score check: `scripts/score_check.py` writes `docs/score-check-baseline-y13.txt`.
+  - Coverage: the 7 baseline G10-passers, a written-table mapping from logged inputs. None of them falls in a labelling session.
+  - The only gap: written factor 7 has no value for a non-A DOL with RR>=3, and the engine gives 6 (GBPJPY M5 2022-05-23). The outcome is unchanged (52 or 46, both below 60).
+  - Reported only; nothing was fixed. Inputs such as nesting, divergence, environment and path were taken from the log, not recomputed.
+- Next session: if `labels_pilot.csv` exists, run `python scripts/v1_check.py data/reference/setups/labels_pilot.csv` first and report.

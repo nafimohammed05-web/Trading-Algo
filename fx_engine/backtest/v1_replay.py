@@ -84,9 +84,29 @@ def compare_one(label: dict, setups: list[dict], price_tol: float) -> Result:
         got_chasing = first in sk
         if want_chasing != got_chasing:
             d.append(f"g7: engine {'chasing' if got_chasing else 'pass'} for first array {first}, label {label['g7']}")
-    if label["final_state"] != "" and str(s.get("final_state")) != label["final_state"]:
+    if label["final_state"] != "" and not final_state_matches(label["final_state"], s.get("final_state"), s.get("final_trigger")):
         d.append(f"final_state: engine {s.get('final_state')} ({s.get('final_trigger')}) != label {label['final_state']}")
     return Result(label["id"], not d, d)
+
+
+SCORE = "SCORE"          # label value: the setup passed every gate through G10 and reached the Stage-6 score
+MIN_V1_LABELS = 20       # spec 17.3: V1 is judged on the 20 hand-labelled setups
+
+
+def final_state_matches(label_state: str, engine_state, engine_trigger) -> bool:
+    """``SCORE`` (owner decision 2026-12-23) accepts either score outcome: an order placed (PENDING) or a score-floor
+    rejection (ARMED via score_below_floor).  V1 labels therefore do NOT validate the score stage itself."""
+    if label_state.strip().upper() == SCORE:
+        return engine_state == "PENDING" or (engine_state == "ARMED" and engine_trigger == "score_below_floor")
+    return str(engine_state) == label_state
+
+
+def verdict(results: list, n_labels: int, deterministic: bool = True) -> tuple[str, int]:
+    """Overall verdict line and exit code.  Fewer than MIN_V1_LABELS labels is a PILOT, never a V1 pass (exit 3)."""
+    bad = sum(not r.ok for r in results) + (0 if deterministic else 1)
+    if n_labels < MIN_V1_LABELS:
+        return f"PILOT, not a V1 pass ({n_labels} label(s), {bad} problem(s))", 3
+    return ("V1: ALL PASS and deterministic", 0) if not bad else (f"V1: {bad} problem(s)", 1)
 
 
 def compare(labels: list[dict], setups: list[dict], price_tol: float = 0.0002) -> list[Result]:

@@ -3,7 +3,9 @@
   python scripts/v1_check.py data/reference/setups/labels_v1.csv [--price-tol 0.0002]
 
 Prints PASS/FAIL per label with the differing fields, then runs every session TWICE and reports whether the outputs are identical
-(determinism).  Exit code 0 only if every label passes and both runs match."""
+(determinism).  Exit code 0 only if every label passes and both runs match.  A file with fewer than 20 labels is
+reported as "PILOT, not a V1 pass" (exit 3).  final_state SCORE = passed every gate through G10 (accepts PENDING or a
+score-floor rejection): V1 labels do not validate the score stage."""
 import argparse
 import collections
 import sys
@@ -21,7 +23,7 @@ labels = V.load_labels(a.labels)
 groups = collections.defaultdict(list)
 for l in labels:
     groups[(l["inst"], l["tf"] or None, l["session"], l["direction"])].append(l)
-bad = 0
+results, deterministic = [], True
 for (inst, tf, session, direction), ls in groups.items():
     c1 = V.replay_session(inst, tf, session, direction)
     c2 = V.replay_session(inst, tf, session, direction)
@@ -29,9 +31,11 @@ for (inst, tf, session, direction), ls in groups.items():
     tol = a.price_tol * (100 if inst.endswith("JPY") and a.price_tol < 0.01 else 1)
     for r in V.compare(ls, c1.setup_log, tol):
         print(("PASS " if r.ok else "FAIL ") + r.label_id, "" if r.ok else "; ".join(r.diffs))
-        bad += not r.ok
+        results.append(r)
     if not same:
         print(f"NONDETERMINISTIC {inst} {session} {direction}")
-        bad += 1
-print("V1:", "ALL PASS and deterministic" if not bad else f"{bad} problem(s)")
-sys.exit(1 if bad else 0)
+        deterministic = False
+line, code = V.verdict(results, len(labels), deterministic)
+print("Note: final_state SCORE accepts either score outcome; V1 labels do not validate the score stage.")
+print(line)
+sys.exit(code)

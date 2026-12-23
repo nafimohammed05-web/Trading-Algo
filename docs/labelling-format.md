@@ -3,7 +3,14 @@
 **Return file:** `data/reference/setups/labels_v1.csv` (UTF-8 CSV, one row per setup, header exactly as in `docs/labels_v1_template.csv`). Label **blind**, from the chart, before running anything; then `python scripts/v1_check.py data/reference/setups/labels_v1.csv` compares your labels with the engine and lists every difference. Each difference is triaged as an engine bug, a label error, or a spec ambiguity; V1 passes only when none remain and two runs are identical.
 
 ## Which setups
-Any 20 from the 60-setup sample (`data/reference/setups/setups_to_label.csv`), including some where you say there is **no** setup. The template pre-fills id, instrument, tf, session and direction for all 60: keep 20 rows, delete the rest. Mix: at least 3 NO_SETUP, 3 that die at G7 (chasing), 3 that die later (G8 / G10 / stop too wide), the rest valid orders.
+Any 20 from the labelling sample, including some where you say there is **no** setup.
+- **The template.** `docs/labels_v1_template.csv` pre-fills id, instrument, tf, session and direction for **56** setups: the 60-setup sample minus the 4 below.
+- **The mix.** At least 3 NO_SETUP, 3 that die at G7 (chasing), 3 that die later (G8 / G10 / stop too wide), the rest reaching the score (`SCORE`).
+- **Excluded (owner decision 2026-12-23):** S10334, S18590, S18770 and S19535. Each session has a Tier-1 event for the pair between the session start and one hour after it ends. The post-event calm test (spec 7.4) needs M1 spread and range data and cannot be judged by hand, so these sessions are not labelled. They still appear in the gallery.
+- **Order and pilot (owner decision 2026-12-23).** Label in the fixed random order in `docs/labelling-order.csv`, made by `scripts/make_label_order.py`.
+  - The order uses seed 20261223 over the sorted template ids. No engine result was used.
+  - The first 5 rows are a pilot. Save them as `data/reference/setups/labels_pilot.csv` and run `python scripts/v1_check.py data/reference/setups/labels_pilot.csv`.
+  - Any file with fewer than 20 labels is reported as **"PILOT, not a V1 pass"** (exit code 3).
 
 ## Columns
 | column | what to enter | notes |
@@ -23,8 +30,8 @@ Any 20 from the 60-setup sample (`data/reference/setups/setups_to_label.csv`), i
 | array_rank | `E1` / `E2` / `E3` / `none` | the entry array **selected** (highest priority array in the correct half) |
 | array_entry, array_stop | price | resting-limit entry (array CE / OB midpoint) and structural stop, mid prices |
 | g7 | `pass` / `chasing` | verdict for the highest-priority array: chasing = wrong half of the displacement range |
-| final_state | `PENDING`, `ARMED` (setup died) or `SWEPT` (replaced by a later sweep) | state the setup ended in; `PENDING` = an order would be placed |
-| final_gate | e.g. `G7`, `G8`, `G10`, `G6`, `stop_too_wide` | the gate that ended it, blank if PENDING |
+| final_state | `SCORE`, `ARMED` (setup died before the score) or `SWEPT` (replaced by a later sweep); blank if still waiting at 15:30 | `SCORE` = passed every gate through G10 and reached the conviction score (owner decision 2026-12-23). V1 accepts either score outcome (order placed, or score below the floor), so **V1 labels do not validate the score stage**. `PENDING` is still accepted and checked strictly, but cannot be judged by hand |
+| final_gate | e.g. `G7`, `G8`, `G10`, `G6`, `stop_too_wide` | the gate that ended it, blank if SCORE. Not checked by V1 |
 | notes | free text | |
 
 ## Tolerances

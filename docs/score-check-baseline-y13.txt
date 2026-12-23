@@ -1,0 +1,9 @@
+# Separate score check, baseline years 1-3 (7 setups that passed G10 and died at the score floor)
+# scripts/score_check.py on ../sanity/sc_*_score.json (existing logs; no engine run). Inputs taken from the engine log; window class, points, total and floor recomputed from the written table (spec 11.1). Mismatches only.
+
+GBPJPY M5 2022-05-23 14:55:00+00:00
+    7_target: written table gives no value (DOL tier C, RR 3.030); engine 6
+7 score records checked; 1 with a mismatch or a gap in the written table
+
+# None of the 7 sessions is among the 60 labelling setups (checked by instrument + session).
+# The one gap: written factor 7 reads 'Tier-A DOL & RR>=3 -> 10 / RR 2-3 -> 6' and gives no value for a non-A DOL with RR>=3; the engine scores it 6. Engine total 52 vs 46 if that factor were 0; both are below the floor of 60, so the outcome is the same. Not fixed (owner: report only).

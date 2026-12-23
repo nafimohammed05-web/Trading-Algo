@@ -1,6 +1,6 @@
 # V1 labelling guide: the rules in plain English
 
-Use this with the blind gallery (`data/reference/setups_blind/gallery_blind.html`, built by `python scripts/make_blind_gallery.py`) and the column list in `docs/labelling-format.md`.
+Label in the order of `docs/labelling-order.csv`; the first 5 are a pilot (see `docs/labelling-format.md`). Use this with the blind gallery (`data/reference/setups_blind/gallery_blind.html`, built by `python scripts/make_blind_gallery.py`) and the column list in `docs/labelling-format.md`.
 
 The rules below restate spec v2.0 §4.3 and §7–§12 as the engine applies them. Where the spec is silent, the engine's reading is used and marked *(interpretation)*. If you think a rule here is wrong, say so in `notes`; that is a V1 finding, not a labelling error.
 
@@ -166,11 +166,11 @@ If either fails, no order. The engine retries at each later in-window bar close,
 
 **20-bar limit.** If no order has been placed 20 bars after the bar at which displacement was confirmed, the setup is `ARMED`. Write G10 or G7, whichever kept it waiting.
 
-**After G10.** The conviction score (§8) decides `PENDING` (order placed) or `ARMED` (below the floor).
+**After G10.** If the setup passes every gate through G10, write `final_state` = `SCORE` and leave `final_gate` blank. The conviction score (§8) then decides between an order and a score-floor death; V1 accepts either, so it does not test the score.
 
 **Still waiting at 15:30.** If the setup is still waiting when new entries stop at 15:30, the engine records no final state: leave `final_state` blank and say so in `notes`.
 
-## 8. Score (Stage 6): cannot be judged by hand
+## 8. Score (Stage 6): not judged by hand, not validated by V1
 
 After G10, the score must reach 60 (80 in a high-resistance environment). It adds up:
 - the tier, the window type and higher-timeframe nesting;
@@ -178,15 +178,19 @@ After G10, the score must reach 60 (80 in a high-resistance environment). It add
 - the target geometry and the cost share;
 - −12 if an opposing H1+ array lies near the path.
 
-Several of these inputs need higher-timeframe arrays and dollar-index data that the gallery does not show. See §10 for the choice to make.
+Several of these inputs need data the gallery does not show.
 
-## 9. Events: calm test cannot be judged by hand
+**Owner decision 2026-12-23.** Label such setups `SCORE`. V1 accepts either outcome for `SCORE`, so **V1 labels do not validate the score stage**. A separate check, `scripts/score_check.py`, maps logged score inputs to points from the written table; it does not replace V1.
+
+## 9. Events: calm test, sessions excluded
 
 After an event's 15-minute impulse, entries stay blocked until the market is calm:
 - 5 straight M1 bars, each with spread ≤ 1.5 × s_norm;
 - average M1 range ≤ 1.5 × the pre-event range.
 
-Then a re-engagement period follows in which every bar of the setup must be calm. If calm never arrives within 2 hours, the session is blocked. Two events within 90 minutes block the whole session. This needs M1 data, which the gallery does not include. 4 of the 60 sessions have a Tier-1 event for the pair (shown on the chart and in the event list).
+Then a re-engagement period follows in which every bar of the setup must be calm. If calm never arrives within 2 hours, the session is blocked. Two events within 90 minutes block the whole session.
+
+This needs M1 data. **Owner decision 2026-12-23:** the 4 sessions with a Tier-1 event for the pair (S10334, S18590, S18770, S19535) are excluded from labelling and removed from the template. They remain in the gallery.
 
 ## 9b. Column checklist
 
@@ -198,15 +202,15 @@ Then a re-engagement period follows in which every bar of the setup must be calm
 | sweep_bar_close_ny, sweep_extreme | §4 | bars CSV (`close_ny`, `high`/`low`, ATR, `window`) |
 | disp_kind, disp_detect_bar_close_ny, leg_start_ny, leg_end_ny, d2, d3 | §5 | bars CSV |
 | array_rank, array_entry, array_stop, g7 | §6 | bars CSV (ATR at detection, `atr14_H1_known`) |
-| final_state, final_gate | §7 (and §8–§10 where they apply) | bars CSV (`spread_last_min`, `typical_spread_snorm`), level table, context CSV |
+| final_state, final_gate | §7 (`SCORE` if it passes G10; §8) | bars CSV (`spread_last_min`, `typical_spread_snorm`), level table, context CSV |
 | notes | free text | — |
 
-## 10. Columns you cannot judge by hand yet (owner's choice)
+## 10. Decisions on the columns that cannot be judged by hand
 
-| Issue | Affects | Options |
-|---|---|---|
-| Score (§8) | `final_state` when a setup passes G10 | (a) Leave `final_state` blank for those rows and write "passes G10" in notes. V1 then does not check PENDING vs score for them. (b) Add a value or column for "reaches the score" (changes the V1 format: owner decision). (c) Choose the 20 so that each one dies before the score. That conflicts with the current mix's "rest valid orders". |
-| Event calm test (§9) | Sessions with a Tier-1 event | (a) Avoid those 4 sessions. (b) Label them and leave `final_state` blank if the event window touches the setup. (c) Add M1 spread/range tables for event windows to the gallery. |
+| Issue | Decision (owner, 2026-12-23) |
+|---|---|
+| Score (§8) | New `final_state` value `SCORE` = passed every gate through G10. V1 accepts either score outcome for it, so V1 labels do not validate the score stage. |
+| Event calm test (§9) | The 4 event sessions are excluded from labelling. |
 
 ## 11. Worked example (invented prices, not one of the 60)
 
