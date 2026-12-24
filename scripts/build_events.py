@@ -48,6 +48,16 @@ if V3:
         rows.append((at(d, 7, 0, LO), "GBP", "CPI"))
     for d in load("cpi_jp.csv"):
         rows.append((at(d, 8, 30, TK), "JPY", "CPI"))
+    # Added 2026-12-24 (v3 GBPJPY list): UK labour market 07:00 London (ons.gov.uk release page "7:00am");
+    # ISM Manufacturing 10:00 New York (ISM releases via PR Newswire, "10:00 ET"); US advance GDP 08:30 New York
+    # (bea.gov release pages "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EST/EDT"; 2025 Q3 = the 2025-12-23 initial estimate
+    # that replaced the cancelled advance estimate).
+    for d in load("uk_labour.csv"):
+        rows.append((at(d, 7, 0, LO), "GBP", "Labour market"))
+    for d in load("ism_mfg.csv"):
+        rows.append((at(d, 10, 0, NY), "USD", "ISM Manufacturing"))
+    for d in load("us_gdp_adv.csv"):
+        rows.append((at(d, 8, 30, NY), "USD", "Advance GDP"))
 rows.sort()
 # weekday sanity per source
 chk = {"NFP": {4, 3, 1, 2}, "FOMC": {1, 2, 3}, "ECB": {3}, "BoE": {3}}

@@ -23,3 +23,14 @@ CPI is written ONLY to `data/events/events_v3.csv` (`python scripts/build_events
 | Japan national CPI (JPY) `dates/cpi_jp.csv`, 62 rows 2021-11 to 2026-12 | e-Stat (government statistics portal) CPI file pages, national summary "公開（更新）日", 2021-11 to 2025-12; stat.go.jp/english/data/cpi/1582.html and the e-Stat release calendar for 2026. Tokyo ward-area releases excluded. Releases before 2021-11 not collected (before the data starts) | 08:30 Tokyo (printed on the e-Stat release calendar for 2026; earlier years not verified) |
 
 Japan CPI is not on the v2.0 spec's Tier-1 list; it was added on the owner's instruction for v3. Still missing for GBP/JPY: UK labour-market report, Japan MoF statements (unscheduled).
+
+## UK labour market, ISM Manufacturing, US advance GDP; yen intervention (added 2026-12-24, strategy v3 only)
+
+Written ONLY to `events_v3.csv`; `tier1_events.csv` unchanged (checked byte-identical after regeneration).
+
+| Source | Dates from | Release clock used |
+|---|---|---|
+| UK labour market (GBP) `dates/uk_labour.csv`, 62 rows 2021-11 to 2026-12 | ons.gov.uk "Labour market overview, UK" previous-releases listing, pages 1-7 ("Released on" dates) | 07:00 London (printed on ons.gov.uk/releases/uklabourmarketdecember2026 "Released: 15 December 2026 7:00am" and the release calendar; earlier releases not checked one by one) |
+| ISM Manufacturing (USD) `dates/ism_mfg.csv`, 61 rows 2021-12 to 2026-12 | ismworld.org is behind a login (not readable). Dates from ISM's own press releases as listed on prnewswire.com/news/institute-for-supply-management/ (pages 1-3, pagesize 100); rows came from a summary of those listings, continuous one per month, NOT checked release by release. MISSING: 2021-11-01 (October 2021 report) | 10:00 New York ("10:00 ET" in the listing; not checked on each release body) |
+| US advance GDP (USD) `dates/us_gdp_adv.csv`, 20 rows 2021 Q4 to 2026 Q3 | bea.gov release pages (2021 Q4 to 2024 Q4, "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EST/EDT, <date>"), bea.gov/news/schedule/full-2025 and /full for 2025-2026. 2025 Q3 advance cancelled (shutdown), replaced by the initial estimate 2025-12-23 (used). 2021 Q3 (Oct 2021) not read, before the data starts | 08:30 New York |
+| Yen intervention (information only, NOT an event row) `jpy_intervention_info.csv` | mof.go.jp/english/policy/international_policy/reference/feio/foreign_exchange_intervention_operations.csv and monthly pages; published data to 2026-11-26. Dates are Japan dates; amounts in 100 million yen | not used by any filter |
