@@ -1,4 +1,4 @@
-"""Build data/events/tier1_events.csv (UTC) from the per-source decision-date files in data/events/dates/.
+"""Build data/events/tier1_events.csv (v2.0, frozen) or, with --v3, data/events/events_v3.csv (v2.0 events + US/UK/JP CPI) (UTC) from the per-source decision-date files in data/events/dates/.
 
 Sources (see data/events/SOURCES.md): FOMC federalreserve.gov, NFP bls.gov/schedule, ECB ecb.europa.eu calendar (via archived
 snapshots for past years), BoE bankofengland.co.uk Summary-and-minutes pages, BoJ boj.or.jp MPM tables.
@@ -36,19 +36,31 @@ for d in load("boe.csv"):
     rows.append((at(d, 12, 0, LO), "GBP", "BoE"))
 for d in load("boj.csv"):
     rows.append((dt.datetime.combine(d, dt.time(3, 0), tzinfo=UTC), "JPY", "BoJ"))
+V3 = "--v3" in sys.argv
+if V3:
+    # Strategy v3 draft only (docs/strategy-v3.md). Never written into tier1_events.csv: v2.0 stays frozen.
+    # Release clocks: US CPI 08:30 New York (bls.gov schedule pages print 08:30 AM ET); UK CPI 07:00 London
+    # (ons.gov.uk release page "7:00am"); Japan national CPI 08:30 Tokyo (e-Stat release calendar).
+    TK = ZoneInfo("Asia/Tokyo")
+    for d in load("cpi_us.csv"):
+        rows.append((at(d, 8, 30, NY), "USD", "CPI"))
+    for d in load("cpi_uk.csv"):
+        rows.append((at(d, 7, 0, LO), "GBP", "CPI"))
+    for d in load("cpi_jp.csv"):
+        rows.append((at(d, 8, 30, TK), "JPY", "CPI"))
 rows.sort()
 # weekday sanity per source
 chk = {"NFP": {4, 3, 1, 2}, "FOMC": {1, 2, 3}, "ECB": {3}, "BoE": {3}}
 bad = [(r[2], r[0].date()) for r in rows if r[2] in chk and r[0].astimezone(NY if r[2] in ("NFP", "FOMC") else UTC).weekday() not in chk[r[2]]]
 print("weekday anomalies:", bad)
-out = Path("data/events/tier1_events.csv")
+out = Path("data/events/events_v3.csv" if V3 else "data/events/tier1_events.csv")
 if "--write" in sys.argv:
     with open(out, "w", newline="") as f:
         f.write("ts_utc,currency,name\n")
         for t, c, n in rows:
             f.write(f"{t:%Y-%m-%d %H:%M},{c},{n}\n")
     print("wrote", len(rows), "rows to", out)
-else:
+elif not V3:
     old = {(l.split(",")[0], l.split(",")[2].strip()) for l in open(out).read().splitlines()[1:]}
     new = {(f"{t:%Y-%m-%d %H:%M}", n) for t, c, n in rows}
     o24 = {x for x in old if x[0].startswith("2024")}
