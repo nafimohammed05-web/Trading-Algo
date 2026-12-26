@@ -1,6 +1,6 @@
 # Strategy v3: DRAFT (not signed, not built)
 
-Status: **draft for the owner's review. Revision 2, 2026-12-24**: it includes the owner's answers to the first eight questions, and those answers replace any earlier v3 choices. v2.0 stays frozen: no v2.0 code, parameter, events file or label is changed by this document. There is no v3 strategy code, no v3 trade count and no v3 backtest. Nothing may be built or run until the owner has answered §10 and signed §11.
+Status: **draft for the owner's review. Revision 3, 2026-12-26**: it includes the owner's answers to Q1–Q8 (2026-12-24) and to R1–R16 (2026-12-26). Those answers replace any earlier v3 choices. v2.0 stays frozen: no v2.0 code, parameter, events file or label is changed by this document. There is no v3 strategy code, no v3 trade count and no v3 backtest. Nothing may be built or run until the owner has answered the remaining questions in §10 (R17–R22) and signed §11.
 
 Basis: the owner's instructions and answers of 2026-12-24, and `docs/journal-vs-spec.md`. Points the owner did not settle are **not** decided here. They are asked in §10. Items marked **[from v2.0]** carry over unchanged from v2.0 unless the owner says otherwise.
 
@@ -13,20 +13,28 @@ Instrument: **GBPJPY only** for the first test. Structure on M5, confirmation on
 1. **No leverage caps risk per trade far below 1%.** With notional ≤ equity, the most a GBPJPY trade can lose is (stop distance ÷ price) of equity. At about 175 on GBPJPY, a 17-pip stop risks at most **about 0.10%**, and a 46-pip stop about 0.27%. The 0.5% ceiling only binds above about 86 pips. The ~1% risk per trade in the journal needs leverage. No leverage is kept. Results are judged in R.
 2. **A 1.3 R:R before spread can be below 1:1 after spread.** At the 15% cost limit the stop is 5.67 × spread, and a 1.3 trade nets 0.96. At a 10% cost share it nets about 1.07.
 3. **The new events are only in a v3 file.** Adding them to `data/events/tier1_events.csv` would change frozen v2.0 results, so `data/events/events_v3.csv` holds them. `tier1_events.csv` was regenerated and checked byte-identical.
-4. **[G] governance bounds that v3 loosens.** All of these need the owner's signature on §11:
-   - `spread_gate_pct` 0.10 → 0.15 (approved);
-   - `min_rr` 2.0 net → 1.3 before spread;
-   - TP1 at +2R and the TP1/TP2 stop steps are removed;
-   - `max_stop_atr_h1` 1.0 → 1.5 is proposed (§7);
-   - **the sweep no longer has to be inside an approved window** (v2.0 S6 [G]; Q2 answer);
-   - **G7 is no longer absolute**: the entry may sit 0.25 × ATR(M5) past the midpoint (owner rule);
-   - **the v2.0 SWEPT expiry** ("displacement within 12 bars, no extension [G]"): whether it stays is question R3.
+4. **[G] governance bounds that v3 loosens** (complete list after the R1–R16 answers). All of these need the owner's signature on §11:
+   1. `spread_gate_pct` 0.10 → 0.15 of R (approved earlier).
+   2. `min_rr` 2.0 net of spread → 1.3 before spread (Q7).
+   3. Stop management: TP1 at +2R and the TP1 → breakeven and TP2 → TP1 stop steps are removed. The stop is never moved (owner rule).
+   4. `max_stop_atr_h1` 1.0 → 1.5 × ATR(14, H1), proposed (§7).
+   5. **S6, "sweep inside an approved window"**: the sweep may be at any time from 19:00 the evening before (Q2).
+   6. **G7 "absolute"**: the entry may sit up to 0.25 × ATR(M5) on the wrong side of the midpoint (owner rule, R8 a). The range is also the H1 swing range, not the displacement range (Q6).
+   7. **SWEPT expiry "displacement within 12 bars, no extension"**: the 5m break may come any time before 15:30, as long as price has not traded beyond the sweep extreme (R3 b).
+
+   Other answers checked against the [G] list and **not** loosening it:
+   - R7 a (a wick reaching the midpoint) is a location test, not a structure confirmation. Structure (bias breaks, the 5m break, the 1m break) still uses closes, so the [G] body-close rule holds. Please say if you read the body-close rule more widely.
+   - R10 a (the setup stays live after a rejected confirmation) and R11 c (the v2.0 re-entry limit) do not touch a [G] item.
+   - R16 S-c: 1.20 × ATR(M5) is the top of the [E] range of `delta_max` (0.50–1.20). It is not a [G] item.
+   - **Not [G]-tagged, but a v2.0 hard gate (G3):** v2.0 evaluated the cascade only inside windows. In v3 the 5m break and the pullback may happen outside an entry window, for example in 05:00–07:00. Only the 1m confirmation and the entry must be inside one (§2.5).
 
    [G] items kept unchanged:
    - no leverage;
    - 1% absolute ceiling and 0.5% risk ceiling;
    - body-close rule;
+   - bias computed once at 02:00 and frozen;
    - 1.5 × s_norm spread check;
+   - fills on bid/ask, never mid; the slippage fault rule (0.15 × ATR);
    - 2R daily and 5R weekly loss limits;
    - 15:30 no new entries; 16:55 flat; 17:00 assert flat.
 5. **The bias is never flat.** The H4 (±2), H1 (±2) and D1 (±1) points always sum to an odd number, so every session gets a direction. v2.0 stood down on about 75% of sessions for lack of bias. v3 has no stand-down days from bias.
@@ -39,7 +47,8 @@ Instrument: **GBPJPY only** for the first test. Structure on M5, confirmation on
 ## 2. Rules (owner's answers built in)
 
 ### 2.1 Bias (Q1)
-- On each of **H4, H1 and D1**, find the **last body-close break of structure**. That is the most recent bar that closed beyond the most recent confirmed opposite swing; the swing definition is question R1. A bullish break scores + and a bearish break scores −.
+- On each of **H4, H1 and D1**, find the **last body-close break of structure**. That is the most recent bar that closed beyond the most recent confirmed opposite swing. Swings are confirmed with 2 bars each side (the v2.0 rule), on closed bars only, searched back without limit (R1 a). A bullish break scores + and a bearish break scores −.
+- The last break always counts, however old (R2 a). The bias is therefore never flat (§1.5). The start of the data needs a warm-up (question R22).
 - Points: **H4 ±2, H1 ±2, D1 ±1.** The bias is the sign of the total, so D1 decides only when H4 and H1 disagree.
 - Computed **once at 02:00 NY** from closed bars only. It never flips that session.
 - The dollar is **log only**: v2.0 dollar bias and DXY correlation numbers are recorded for each session but never block.
@@ -47,39 +56,51 @@ Instrument: **GBPJPY only** for the first test. Structure on M5, confirmation on
 ### 2.2 Sweep (Q2, Q3)
 - **Levels (Q3): Tier A only:** previous day high/low, previous week high/low, Asian high/low (19:00–02:00) and London high/low (02:00–05:00) [from v2.0 §4.3.2]. A level must be unswept (not consumed) since it formed.
 - **Timing (Q2):** any time from **19:00 NY the evening before** (the same 17:00–17:00 session), checked against the 02:00 bias. For a long bias the sweep is of a low (sell-side); for a short bias, of a high.
-- **Qualification** [from v2.0]: excursion beyond the level of 0.05–0.75 × ATR(14, M5), plus an M5 close back inside within 3 bars (see §6 on the 0.75 limit). Rotational rule: opposite-direction sweeps within 6 bars are both discarded. Of two same-direction sweeps, the later one replaces the earlier.
+- **Qualification (R16):** the excursion beyond the level (on mid) must be:
+  - **at least the spread** at that bar (S-f; which spread figure is question R21);
+  - **at most 1.20 × ATR(14, M5)** (S-c).
+
+  Then an M5 close back inside within 3 bars [from v2.0]. Rotational rule [from v2.0]: opposite-direction sweeps within 6 bars are both discarded. Of two same-direction sweeps, the later one replaces the earlier.
 
 ### 2.3 5m break (Q4)
-- An **M5 body close beyond the most recent opposing confirmed M5 swing** (k = 2), in the bias direction. Whether CISD also counts is question R5.
+- An **M5 body close beyond the most recent opposing confirmed M5 swing** (k = 2), in the bias direction. **BOS only** (R5 a). A CISD is logged when it happens but never counts as the break.
 - **At least one fair value gap of at least 0.15 × ATR(14, M5)** must sit inside the move [from v2.0 D3]. There is **no minimum leg size** (v2.0 D2 dropped).
 - **Order block:** logged (present or not, with its price range). It is not required and earns no points.
-- How long after the sweep the break may come is R3; whether it may come before 02:00 is R4.
+- **Timing:**
+  - the break bar must close **at or after 02:00** (R4 b); a break that closes before 02:00 is not used;
+  - it may come **any time before 15:30**, as long as price has not traded beyond the sweep extreme since the sweep (R3 b). This replaces the v2.0 12-bar expiry (§1.4).
 
 ### 2.4 Range and pullback (Q5, Q6, owner rule)
-- **Range (Q6c), longs:** from the latest confirmed H1 swing high to the last confirmed H1 swing low before it. If price has since gone beyond either end, that end moves to the new extreme. Shorts mirror this. When the range is fixed is R6.
-- **Pullback:** after the 5m break, price must **reach the discount half (long) or premium half (short)** of that range before the 1m confirmation. What "reach" means is R7.
-- **Entry tolerance:** the entry price (the next 1m open) may be past the midpoint by **at most 0.25 × ATR(14, M5)**. For a long that means entry ≤ midpoint + 0.25 × ATR(M5).
+- **Range (Q6c), longs:** from the latest confirmed H1 swing high to the last confirmed H1 swing low before it. Shorts mirror this.
+  - It is **fixed at the 5m break**, using the H1 swings confirmed then (R6 a).
+  - After that only the ends move: when price goes beyond an end, that end moves to the new extreme. A newly confirmed H1 swing does not replace the range.
+- **Pullback:** after the 5m break, price must **reach the discount half (long) or premium half (short)** of that range before the 1m confirmation. "Reach" means any M1 price (wick) at or beyond the midpoint (R7 a).
+- **Entry tolerance (R8 a):** the entry price (the next 1m open) may be on the wrong side of the midpoint by **at most 0.25 × ATR(14, M5)**. For a long that means entry ≤ midpoint + 0.25 × ATR(M5); for a short, entry ≥ midpoint − 0.25 × ATR(M5).
 - **No array required (Q5):** price does not have to be inside an FVG or order block.
 
 ### 2.5 1m confirmation (owner rule)
 - **Always required, after the pullback.** Whichever comes first is accepted:
-  - (i) a **1m body-close BOS**: an M1 close beyond the most recent confirmed opposing M1 swing (swing definition R9);
-  - (ii) **three 1m candles in a row closing in the trade direction** (definition R9).
+  - (i) a **1m body-close BOS**: an M1 close beyond the most recent confirmed opposing M1 swing, with swings confirmed 2 bars each side (R9 i a);
+  - (ii) **three consecutive 1m candles with close > open** for a long, or close < open for a short (R9 ii a).
+- **All three candles come after the bar that reached the correct half** (R9 iii a). Whether the same applies to the 1m BOS bar is in R22.
 - **Entry at the next 1m open:** at the ask for longs, at the bid for shorts. The log records which confirmation fired.
 - The confirmation bar and the entry bar must be inside an entry window (§2.7).
 
 ### 2.6 Setup life and choice (owner rule)
 - After the 5m break, a setup **lasts until 15:30 NY** that session.
-- It dies early if price **trades beyond the sweep extreme** or **reaches the target**. Which target is meant before entry is R12.
-- If several setups are live, the one with the **latest 5m break** is used. What counts as a separate setup is R13.
-- What happens after a rejected confirmation is R10; what happens after a closed trade is R11.
+- **Before entry it dies early** if either of these happens:
+  - price **trades beyond the sweep extreme**;
+  - price **reaches the nearest opposing Tier A level**, fixed at the 5m break (R12). Tier B and C pools do not kill it. The trade's own target is chosen separately, at entry, by §2.9. What "reaches" means, and what happens when there is no such level, is R20.
+- **Latest 5m break wins (R13 a):** any new 5m break after a live sweep, including one on the same sweep, replaces the older one. The H1 range (§2.4) and the death level are then fixed again at the new break.
+- **After a gate rejects a confirmation** (window, tolerance, R:R, stop cap, stop near liquidity, cost, news), the setup stays live (R10 a). A later entry needs a **fresh** pullback and confirmation, never the rejected one. What "fresh" means exactly is R17.
+- **After a trade closes (R11 c):** a new trade needs a new sweep and a new 5m break, both after the exit. The v2.0 limit is kept: **at most one re-entry per session, and only after a stop-out**. So there are at most two trades per session, and none after a trade that exits at its target, at an event or at 16:55. The re-entry size and conditions are R18.
 
 ### 2.7 Windows (owner rule)
 - **Entry windows (NY):**
   - London 02:00–05:00 (Silver Bullet 03:00–04:00);
   - NY AM 07:00–09:00 (Silver Bullet 08:00–09:00);
   - **09:00–12:00** (replaces the two macro windows as entry limits);
-  - PM Silver Bullet 14:00–15:00. Its v2.0 condition, "only if the morning produced no trade", is kept [from v2.0].
+  - PM Silver Bullet 14:00–15:00. **Correction:** revision 2 said its v2.0 condition was only "the morning produced no trade". The v2.0 conditions (§11.2) are actually longer and clash with v3. See question R19.
 - **Blocked** [from v2.0]: 05:00–07:00, 12:00–13:30, 15:15–15:45. No new entries after 15:30.
 - A bar is "in" a window if its last minute is in it [from v2.0].
 
@@ -106,7 +127,7 @@ Instrument: **GBPJPY only** for the first test. Structure on M5, confirmation on
   - **UK**: BoE decision, CPI, labour-market report;
   - **Japan**: BoJ decision, national CPI;
   - **US**: CPI, NFP, FOMC decision, ISM Manufacturing, advance GDP.
-- **Kept from v2.0:** the blackout phases, the calm test and the 90-minute double-event rule.
+- **Kept from v2.0:** the blackout phases, the calm test and the 90-minute double-event rule. The 90-minute boundary is **inclusive**, ≤ 90 minutes (R15 a). With this list it blocks 3 sessions in years 1–3 (§3).
 - **Yen intervention:** not filtered (unscheduled); known days are logged only.
 
 ## 3. Events file (v3)
@@ -119,7 +140,7 @@ Instrument: **GBPJPY only** for the first test. Structure on M5, confirmation on
 | UK CPI | 72 | 07:00 London | ONS release page |
 | Japan national CPI | 62 (from Nov 2021) | 08:30 Tokyo | e-Stat calendar (2026 only) |
 | **UK labour market** (new) | 62 (Nov 2021 – Dec 2026) | 07:00 London | ONS release page, Dec 2026 ("Released: 15 December 2026 7:00am") and Jan 2027 calendar entry; earlier releases not individually checked |
-| **ISM Manufacturing** (new) | 61 (Dec 2021 – Dec 2026; the 2021-11-01 release for October 2021 is MISSING, so the first data day has no ISM row) | 10:00 New York | ISM's own releases as published on PR Newswire ("10:00 ET"). ismworld.org is behind a login and could not be read. The dates came from a summary of the PR Newswire listing, not from each release page: they are continuous (one per month, first business day) but should be spot-checked |
+| **ISM Manufacturing** (new) | 62 (Nov 2021 – Dec 2026; 2021-11-01 added 2026-12-26, confirmed on its release page) | 10:00 New York | Each date checked on its own PR Newswire release page (ISM's releases; ismworld.org is behind a login). Per-release record with URLs: `data/events/dates/ism_mfg_check.csv`. 61 of 62 confirmed, all at "10:00 ET", no mismatches. For 8 of them (2026-05-01 to 2026-12-01) the date came from the fetch tool's summary of the page, because the verbatim page text was cut off before the dateline. **Not confirmed on a release page: 2025-09-02** (August 2025 report): its page returns HTTP 404. The PR Newswire listing showed "Sep 02, 2025, 10:00 ET". Secondary reports dated 2 Sep 2025 (Bloomberg, PNC, Calculated Risk) agree. The row is kept |
 | **US advance GDP** (new) | 20 (2021 Q4 – 2026 Q3) | 08:30 New York | BEA release pages ("EMBARGOED UNTIL RELEASE AT 8:30 a.m. EST/EDT") for 2021 Q4 – 2024 Q4; BEA schedule pages for 2025–2026. 2025 Q3: the advance estimate was cancelled by the shutdown and replaced by the "initial estimate" on 2025-12-23, which is used instead. 2021 Q3 (28 Oct 2021) is before the data starts |
 | v2.0 rows unchanged | NFP, FOMC, BoE, BoJ, ECB | as v2.0 | BoJ 03:00 UTC is still an approximation |
 
@@ -130,7 +151,7 @@ Instrument: **GBPJPY only** for the first test. Structure on M5, confirmation on
 
 There are none in 2021, 2023 or 2025. Trades on these days will be listed separately in reports, as description only.
 
-**Double-event rule, years 1–3** (`scripts/v3_double_events.py`, calendar only, output in `docs/v3-double-events-y13.txt`). With this list, years 1–3 hold 310 GBPJPY events on 274 sessions. The 90-minute rule blocks **3 whole sessions**: 2022-04-01, 2023-09-01 and 2024-11-01. Each is NFP (08:30) + ISM Manufacturing (10:00) on the same Friday, **exactly 90 minutes apart**. They are blocked only because the v2.0 code counts a gap of ≤ 90 minutes, so the boundary is inclusive (question R15). With the v2.0 file and v2.0 GBPJPY list the count is 0.
+**Double-event rule, years 1–3** (`scripts/v3_double_events.py`, calendar only, output in `docs/v3-double-events-y13.txt`). With this list, years 1–3 hold 311 GBPJPY events on 275 sessions (310 on 274 before the 2021-11-01 ISM row was added; the blocked count is unchanged). The 90-minute rule blocks **3 whole sessions**: 2022-04-01, 2023-09-01 and 2024-11-01. Each is NFP (08:30) + ISM Manufacturing (10:00) on the same Friday, **exactly 90 minutes apart**. They are blocked only because the v2.0 code counts a gap of ≤ 90 minutes, so the boundary is inclusive. The owner kept it inclusive (R15 a). With the v2.0 file and v2.0 GBPJPY list the count is 0.
 
 ## 4. Setup sequence (summary)
 
@@ -150,7 +171,8 @@ There are none in 2021, 2023 or 2025. Trades on these days will be listed separa
 ## 5. What this changes from v2.0 (short list)
 
 - **Bias:** B1–B5 composite → H4/H1/D1 break of structure.
-- **Sweep:** Tier A/B/C pools inside windows → Tier A only, from 19:00.
+- **Sweep:** Tier A/B/C pools inside windows → Tier A only, from 19:00; limits = spread to 1.20 × ATR(M5).
+- **Sweep to 5m break:** 12-bar expiry → until 15:30 while the sweep extreme holds; BOS only.
 - **5m break:** D2 leg size dropped.
 - **Entry:** v2.0 used resting limit orders at array prices with G7 on the displacement range. v3 uses a market entry after a 1m confirmation, with premium/discount on the H1 range plus a tolerance.
 - **Targets:** the ladder and DOL → a single nearest target.
@@ -159,7 +181,15 @@ There are none in 2021, 2023 or 2025. Trades on these days will be listed separa
 - **Score:** grades only, with no floor.
 - **News list:** wider for GBPJPY (USD events added).
 
-## 6. The sweep limit of 0.75 × ATR(14, M5): what it excludes (not changed)
+## 6. Sweep limits
+
+**Decision (owner, R16, 2026-12-26):**
+- **upper limit S-c:** 1.20 × ATR(14, M5), about 6–14 pips by hour (median ATR(M5) × 1.20, from the table below);
+- **lower limit S-f:** the excursion must be at least the spread at that bar. Which spread figure is question R21. Draft reading: S-f replaces the 0.05 × ATR lower limit (S-e). At about 0.3–0.6 pips, the 0.05 × ATR limit sits below the ~2.9-pip median spread, so it would almost never be the one that binds.
+
+The analysis below is kept as the record behind the choice. It was written for the old 0.75 limit.
+
+### 6.1 The old limit of 0.75 × ATR(14, M5): what it excluded
 
 ATR(14, M5) on GBPJPY moves through the day (years 1–3 medians, pips, by NY hour). The table shows ATR and the 0.75 × limit:
 
@@ -167,6 +197,7 @@ ATR(14, M5) on GBPJPY moves through the day (years 1–3 medians, pips, by NY ho
 |---|---|---|---|---|---|---|---|---|
 | median ATR(M5) | 5.9–8.0 | 7.8 | 9.8–10.6 | 9.0–9.7 | 10.8–12.0 | 9.3 | 6.0–7.8 | 5.2 |
 | 0.75 × ATR(M5) | 4.4–6.0 | 5.8 | 7.4–7.9 | 6.7–7.3 | 8.1–9.0 | 7.0 | 4.5–5.8 | 3.9 |
+| **1.20 × ATR(M5) (chosen, S-c)** | 7.1–9.6 | 9.4 | 11.8–12.7 | 10.8–11.6 | 13.0–14.4 | 11.2 | 7.2–9.4 | 6.2 |
 
 **What it excludes:**
 - Any run beyond the level of more than about **4–9 pips** (depending on the hour) before price closes back. Examples: a London-open run of 15 pips through the Asian low that then reverses, or a stop run through the previous day's high on a fast bar. v2.0 treats these as breakouts, not sweeps.
@@ -206,9 +237,9 @@ The new sweep timing (Q2) and the 09:00–12:00 window do not change the proxy m
 | 3 HTF nesting 15/9/3 | keep | not a gate |
 | 4 divergence | drop for GBPJPY | no partner pair |
 | 5 environment +12 / 0 / −10 | keep, with E_d and K + P only (no DXY terms); HRLR −10 kept | owner |
-| 6 displacement 10/6 | **question R14**: leg size is no longer a gate, so the value below 1.5 × ATR is undefined | |
-| 7 target geometry | R:R ≥ 2.0 → 10; 1.4–2.0 → 6; 1.3–1.4 → 0 (point values: question R14) | R:R bands from the owner |
-| 8 bias strength | **question R14**: \|total\| can be 1, 3 or 5 | the bias gate is now sign only |
+| 6 displacement (move size) | **kept (R14 a)**: ≥ 2.5 × ATR(M5) → 10; 1.5 to < 2.5 → 6; < 1.5 → 0 (boundaries as v2.0) | move = the v2.0 leg (§2.3 has no size gate). How it is measured is in R22 |
+| 7 target geometry | R:R ≥ 2.0 → 10; 1.4–2.0 → 6; 1.3–1.4 → 0 (**R14 a**) | R:R bands from the owner, R:R on mid before spread. There is no tier condition, so the v2.0 factor-7 gap does not arise |
+| 8 bias strength | **\|total\| = 5 → 6, 3 → 4, 1 → 2 (R14 b)** | the bias gate is sign only |
 | 9 weekly profile | drop | always 0 |
 | 10 cost efficiency | drop | repeats the cost gate |
 | P path −12 | drop; counted once inside environment K | owner: count once |
@@ -229,9 +260,100 @@ The new sweep timing (Q2) and the 09:00–12:00 window do not change the proxy m
 - Q7: b.
 - Q8: the owner's own GBP/JPY/USD list (§2.11).
 
-## 10. Open questions (R1–R16): please answer before sign-off
+## 10. Questions
 
-These are points the answers leave undefined, or that can't be coded exactly as written. Each lists options; "other" is always allowed. None is chosen here. Please answer from how you trade, not from what would have made money; nothing has been tested.
+### 10.1 Owner's answers to R1–R16 (2026-12-26)
+
+| Q | Answer | Built into |
+|---|---|---|
+| R1 | a: swings 2 bars each side, closed bars, no lookback limit | §2.1 |
+| R2 | a: always the last break | §2.1 |
+| R3 | b: 5m break any time before 15:30, if price has not traded beyond the sweep extreme | §2.3, §1.4 |
+| R4 | b: 5m break closes at or after 02:00 | §2.3 |
+| R5 | a: BOS only; CISD logged, not used | §2.3 |
+| R6 | a: H1 range fixed at the 5m break; only the ends extend | §2.4 |
+| R7 | a: a wick at or beyond the midpoint | §2.4 |
+| R8 | a: tolerance on the wrong side of the midpoint | §2.4 |
+| R9 | (i) a, (ii) a, (iii) a | §2.5 |
+| R10 | a: setup stays live; a later entry needs a fresh confirmation, not the rejected one | §2.6 |
+| R11 | c: new sweep + 5m break; the v2.0 limit of one re-entry, only after a stop-out | §2.6 |
+| R12 | other: before entry the setup dies only if price reaches the nearest opposing Tier A level, fixed at the 5m break. Tier B/C pools don't kill it. The trade's target is chosen at entry by Q7 | §2.6 |
+| R13 | a: the newest 5m break replaces the older; after a trade R11 applies | §2.6 |
+| R14 | factor 6 a; bias strength b (2/4/6); R:R points a | §8 |
+| R15 | a: inclusive (≤ 90 min) | §2.11 |
+| R16 | S-c (1.20 × ATR(14, M5)) and S-f | §2.2, §6 |
+
+**Conflicts found:** none between the answers themselves. Two points from earlier text did not hold up:
+- **The PM Silver Bullet rule in revision 2 was wrong.** It said the v2.0 condition was only "the morning produced no trade". v2.0 §11.2 has more conditions, and some clash with R3 and Q2. See R19.
+- **R11's "v2.0 limit of one re-entry" brings two more v2.0 conditions with it:** half size, and "DOL unbreached". v3 has no DOL. See R18.
+
+### 10.2 Remaining questions (R17–R22): please answer before sign-off
+
+These are points the answers above still leave undefined, or that can't be coded exactly as written. Each lists options; "other" is always allowed. Where a draft reading is given, it is **not** applied until you confirm it. Please answer from how you trade, not from what would have made money; nothing has been tested.
+
+**R17. "A fresh confirmation" after a rejection (R10).**
+- (i) Must price reach the correct half again after the rejected confirmation bar?
+  - a) Yes: a new M1 wick at or beyond the midpoint, after the rejected bar. The three-candle count restarts after that new reach bar.
+  - b) No: the earlier reach still counts; only the confirmation must be new.
+- (ii) For a 1m BOS, the break that closed on the rejected bar has already happened. Which swing must a fresh BOS break?
+  - a) An M1 swing confirmed after the rejected bar.
+  - b) The most recent confirmed swing at the new bar, even if it is the swing already broken. (Any later close beyond it would count, so this behaves almost like "the next bar that closes beyond".)
+
+**R18. The re-entry after a stop-out (R11 c).** v2.0 §12.6 allows one re-entry per session at **0.5× size**, if the **DOL is unbreached**, the bias is unchanged, the full sequence is fresh after the stop, and the cost gate passes afresh.
+- (i) Size:
+  - a) 0.5× (v2.0): the re-entry risks 0.5R and is counted as 0.5R in the results;
+  - b) full size, 1R.
+- (ii) "DOL unbreached" has no v3 meaning. Replace it with:
+  - a) the stopped trade's target has not been reached since the stop-out;
+  - b) drop the condition (the new setup's own death rule already covers it).
+- (iii) May the re-entry be taken in the PM Silver Bullet? (This depends on R19.)
+  - a) No.
+  - b) Yes, if the PM rules allow it.
+
+**R19. PM Silver Bullet (14:00–15:00) conditions.** v2.0 §11.2 conditions:
+- price has not reached the DOL;
+- daily loss limit not hit;
+- a valid AM setup existed (owner ruling: an order was placed) but no trade filled;
+- a **fresh sweep and displacement formed inside 14:00–15:00**;
+- Tier A/B only;
+- **0.5× size**;
+- no re-entry after a PM stop-out.
+
+In v3 the sweep can come from 19:00 and the setup lives to 15:30 (Q2, R3), so "a fresh sequence inside the window" clashes. Choose:
+- a) The PM SB is simply an entry window, open only if no trade was taken earlier in the session. Any live setup may confirm there. Full size.
+- b) As a), but at 0.5× size.
+- c) Keep the v2.0 conditions mapped to v3: a new sweep and a 5m break inside 14:00–15:00, at 0.5× size; "a valid AM setup" means a confirmation was rejected or a setup was live in the morning.
+- d) Other.
+
+**R20. The death level (R12).**
+- (i) "Reaches" the level:
+  - a) any M1 wick at or beyond it (as R7);
+  - b) an M1 close at or beyond it.
+- (ii) Which levels count?
+  - a) Only unswept (unconsumed) Tier A levels on the opposing side at the 5m break.
+  - b) Any Tier A level, swept or not.
+- (iii) If no opposing Tier A level exists at the 5m break (for example, price is already above the previous week's high on a long):
+  - a) there is no death-by-level; only the sweep-extreme rule and 15:30 apply;
+  - b) no setup.
+
+**R21. Which spread for the sweep lower limit (S-f)?**
+- a) The stored spread of the M5 bar that made the sweep extreme (ask − bid at its close).
+- b) The largest M1 spread during the excursion.
+- c) s_norm for that time bucket.
+
+Also please confirm the draft reading that **S-f replaces** the 0.05 × ATR lower limit rather than adding to it. In practice they almost never differ (§6).
+
+**R22. Coding details (draft readings; confirm all, or change any).**
+1. **Warm-up.** The data starts 2021-11-01. A session is skipped until each of D1, H4 and H1 has at least one break of structure in the loaded history. Without this, an early session could have a timeframe with no break, and the bias total could be even or zero.
+2. **The 5m break swing.** This is the most recent opposing M5 swing confirmed by the break bar, wherever it formed. (The v2.0 code required it to form before the sweep extreme.) The FVG must lie between the sweep-extreme bar and the break bar.
+3. **Breaks before 02:00 (R4 b).** A break closing before 02:00 is ignored. A later break must close beyond the most recent opposing M5 swing confirmed at that later bar.
+4. **The 1m BOS bar.** Like the three candles, it must come after the reach bar (not on it).
+5. **Three candles.** close > open strictly (long). A doji or an opposite candle restarts the count.
+6. **ATR(M5) for the tolerance, the stop buffer and the sweep limit.** Use the last closed M5 bar at the moment of the test: the confirmation bar for the tolerance and the stop, the sweep bar for the sweep limit.
+7. **Factor 6 move size.** As in v2.0: from the sweep extreme to the furthest price of the move up to the 5m break bar, in ATR(14, M5) at the break bar.
+8. **Sweep and 5m break during an open trade.** These are ignored. A re-entry needs a sweep that happens after the stop-out (v2.0 "fresh sequence after the stop").
+
+### 10.3 R1–R16 as asked (record)
 
 **R1. Bias: what counts as a break of structure on H4/H1/D1?**
 - a) A body close beyond the most recent confirmed swing (2 bars each side, the v2.0 swing rule), closed bars only, searched back without limit.

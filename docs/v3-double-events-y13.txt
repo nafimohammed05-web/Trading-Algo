@@ -1,5 +1,5 @@
-v3 GBPJPY events in years 1-3: 310  ({'USD FOMC': 25, 'GBP BoE': 25, 'USD NFP': 38, 'USD CPI': 38, 'GBP Labour market': 37, 'GBP CPI': 37, 'JPY CPI': 37, 'USD ISM Manufacturing': 37, 'JPY BoJ': 24, 'USD Advance GDP': 12})
-sessions with at least one event: 274
+v3 GBPJPY events in years 1-3: 311  ({'USD ISM Manufacturing': 38, 'USD FOMC': 25, 'GBP BoE': 25, 'USD NFP': 38, 'USD CPI': 38, 'GBP Labour market': 37, 'GBP CPI': 37, 'JPY CPI': 37, 'JPY BoJ': 24, 'USD Advance GDP': 12})
+sessions with at least one event: 275
 
 sessions blocked by the double-event rule (gap <= 90 min, v2.0 code): 3
 by pair type: {'USD NFP + USD ISM Manufacturing (90 min)': 3}
